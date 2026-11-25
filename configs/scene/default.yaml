@@ -22,6 +22,9 @@ physics:
   substeps: 7                        # timestep = 1 / (rate_hz * substeps), about 0.00476 s
 control:
   rate_hz: 30
+viewer:                              # mouse drag (Ctrl + right-drag); force grows with distance x mass x stiffness
+  drag_stiffness: 1000               # MuJoCo default 100 is too weak to slide light objects past table friction
+  drag_stiffness_rot: 2500           # MuJoCo default 500
 renderer: classic                    # later: filament
 home_pose:                           # LeRobot units; wrist camera looks straight down at the table
   shoulder_pan.pos: 0.0

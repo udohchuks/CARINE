@@ -6,6 +6,7 @@ import mujoco
 import numpy as np
 
 from robot_agent.sim.config import CameraConfig, SceneConfig
+from robot_agent.sim.objects import Catalog, PlacedItem, add_items, load_catalog
 
 
 def _look_at_quat(
@@ -88,13 +89,20 @@ def _add_camera(spec: mujoco.MjSpec, name: str, cam_cfg: CameraConfig) -> None:
     cam.fovy = cam_cfg.fovy
 
 
-def build_model(cfg: SceneConfig) -> mujoco.MjModel:
+def build_model(
+    cfg: SceneConfig,
+    items: list[PlacedItem] | None = None,
+    catalog: Catalog | None = None,
+) -> mujoco.MjModel:
     """Assemble and compile the MuJoCo model described by cfg.
 
-    Does not step physics or create a renderer.
+    When ``items`` are provided, adds them as free bodies resting on the table
+    before compiling. Does not step physics or create a renderer.
     """
     spec = mujoco.MjSpec.from_file(str(cfg.robot.model))
     spec.option.timestep = cfg.timestep
+    spec.visual.map.stiffness = cfg.viewer.drag_stiffness
+    spec.visual.map.stiffnessrot = cfg.viewer.drag_stiffness_rot
 
     base = spec.body("base")
     if base is None:
@@ -145,5 +153,15 @@ def build_model(cfg: SceneConfig) -> mujoco.MjModel:
 
     for cam_name, cam_cfg in cfg.cameras.items():
         _add_camera(spec, cam_name, cam_cfg)
+
+    if items:
+        cat = load_catalog() if catalog is None else catalog
+        add_items(
+            spec,
+            cat,
+            items,
+            table_top_z=cfg.table.height,
+            base_xy=(cfg.robot.base_pos[0], cfg.robot.base_pos[1]),
+        )
 
     return spec.compile()

@@ -79,6 +79,14 @@ class ControlConfig:
 
 
 @dataclass(frozen=True)
+class ViewerConfig:
+    """Mouse-drag strength in the interactive viewer (MuJoCo's default is 100 and 500)."""
+
+    drag_stiffness: float = 100.0
+    drag_stiffness_rot: float = 500.0
+
+
+@dataclass(frozen=True)
 class SceneConfig:
     """Complete scene configuration loaded from a YAML file."""
 
@@ -90,6 +98,7 @@ class SceneConfig:
     control: ControlConfig
     renderer: str
     home_pose: dict[str, float]
+    viewer: ViewerConfig = ViewerConfig()
 
     @property
     def timestep(self) -> float:
@@ -178,6 +187,7 @@ def load_scene_config(path: str | Path | None = None) -> SceneConfig:
             "renderer",
             "home_pose",
         },
+        optional={"viewer"},
         section="root",
     )
 
@@ -217,6 +227,18 @@ def load_scene_config(path: str | Path | None = None) -> SceneConfig:
     ctrl_raw = _check_keys(root["control"], required={"rate_hz"}, section="control")
     control = ControlConfig(rate_hz=float(ctrl_raw["rate_hz"]))
 
+    viewer = ViewerConfig()
+    if "viewer" in root:
+        view_raw = _check_keys(
+            root["viewer"],
+            required={"drag_stiffness", "drag_stiffness_rot"},
+            section="viewer",
+        )
+        viewer = ViewerConfig(
+            drag_stiffness=float(view_raw["drag_stiffness"]),
+            drag_stiffness_rot=float(view_raw["drag_stiffness_rot"]),
+        )
+
     return SceneConfig(
         robot=robot,
         table=table,
@@ -226,4 +248,5 @@ def load_scene_config(path: str | Path | None = None) -> SceneConfig:
         control=control,
         renderer=str(root["renderer"]),
         home_pose=_parse_home_pose(root["home_pose"]),
+        viewer=viewer,
     )

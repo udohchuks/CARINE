@@ -8,6 +8,7 @@ import mujoco
 import numpy as np
 
 from robot_agent.sim.config import SceneConfig
+from robot_agent.sim.objects import Catalog, PlacedItem
 from robot_agent.sim.render import Renderer, make_renderer
 from robot_agent.sim.scene import build_model
 from robot_agent.sim.units import JOINT_NAMES, to_lerobot, to_sim
@@ -23,10 +24,12 @@ class SimFollower:
     def __init__(
         self,
         cfg: SceneConfig,
+        items: list[PlacedItem] | None = None,
+        catalog: Catalog | None = None,
         renderer_override: Renderer | None = None,
     ) -> None:
         self.cfg = cfg
-        self.model = build_model(cfg)
+        self.model = build_model(cfg, items=items, catalog=catalog)
         self.data = mujoco.MjData(self.model)
         self._renderer: Renderer | None = renderer_override
         self._owns_renderer = renderer_override is None
