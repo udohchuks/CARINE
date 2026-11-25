@@ -1,0 +1,6 @@
+n_targets: [2, 4]          # inclusive range
+n_distractors: [2, 3]      # chosen to look like the targets (same colour or same kind)
+container_slots:
+  box: {pos: [0.18, -0.20], jitter: 0.02}
+time_limit_s: {base: 20.0, per_item: 15.0}
+hold_s: 2.0

@@ -10,6 +10,7 @@ import mujoco.viewer
 from robot_agent.leaders.scripted import ScriptedLeader
 from robot_agent.sim.config import load_scene_config
 from robot_agent.sim.follower import SimFollower
+from robot_agent.tools.viewer_delay import add_start_delay_arg, hold_before_start
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -26,6 +27,7 @@ def main(argv: list[str] | None = None) -> None:
         default=None,
         help="Stop after this many seconds (default: loop until the window closes).",
     )
+    add_start_delay_arg(parser)
     args = parser.parse_args(argv)
 
     cfg = load_scene_config(args.config)
@@ -38,6 +40,8 @@ def main(argv: list[str] | None = None) -> None:
     tick = 0
     try:
         with mujoco.viewer.launch_passive(follower.model, follower.data) as viewer:
+            if not hold_before_start(viewer, args.start_delay):
+                return
             start = time.perf_counter()
             while viewer.is_running():
                 elapsed = time.perf_counter() - start

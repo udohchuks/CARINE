@@ -13,6 +13,8 @@ dev = ["pytest>=8", "ruff>=0.6"]
 [project.scripts]
 view-scene = "robot_agent.tools.view_scene:main"
 capture-cameras = "robot_agent.tools.capture_cameras:main"
+make-episodes = "robot_agent.tools.make_episodes:main"
+view-task = "robot_agent.tools.view_task:main"
 
 [build-system]
 requires = ["hatchling"]
