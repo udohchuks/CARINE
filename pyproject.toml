@@ -7,8 +7,12 @@ requires-python = ">=3.12"
 dependencies = []
 
 [project.optional-dependencies]
-sim = ["mujoco>=3.3"]
+sim = ["mujoco>=4.0.1", "pyyaml>=6.0", "pillow>=10.0"]
 dev = ["pytest>=8", "ruff>=0.6"]
+
+[project.scripts]
+view-scene = "robot_agent.tools.view_scene:main"
+capture-cameras = "robot_agent.tools.capture_cameras:main"
 
 [build-system]
 requires = ["hatchling"]
