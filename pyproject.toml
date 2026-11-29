@@ -7,14 +7,18 @@ requires-python = ">=3.12"
 dependencies = []
 
 [project.optional-dependencies]
-sim = ["mujoco>=4.0.1", "pyyaml>=6.0", "pillow>=10.0"]
+sim = ["mujoco>=4.0.1", "pyyaml>=6.0", "pillow>=10.0", "mink>=1.4.0"]
 dev = ["pytest>=8", "ruff>=0.6"]
+viz = ["rerun-sdk>=0.44"]
 
 [project.scripts]
 view-scene = "robot_agent.tools.view_scene:main"
 capture-cameras = "robot_agent.tools.capture_cameras:main"
 make-episodes = "robot_agent.tools.make_episodes:main"
 view-task = "robot_agent.tools.view_task:main"
+teacher-eval = "robot_agent.tools.teacher_eval:main"
+check-render = "robot_agent.tools.check_render:main"
+run-task = "robot_agent.tools.run_task:main"
 
 [build-system]
 requires = ["hatchling"]

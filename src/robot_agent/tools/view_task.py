@@ -4,12 +4,13 @@ from __future__ import annotations
 
 import argparse
 import time
+from dataclasses import replace
 
-import mujoco.viewer
-
+from robot_agent.leaders.teacher import PrivilegedTeacher, load_teacher_config, make_tool_ik
 from robot_agent.sim.config import load_scene_config
 from robot_agent.sim.follower import SimFollower
-from robot_agent.sim.objects import Catalog, PlacedItem, load_catalog
+from robot_agent.sim.objects import Catalog, PlacedItem, filter_catalog, load_catalog
+from robot_agent.sim.scene import SUPPORTED_BACKGROUNDS
 from robot_agent.sim.state import PrivilegedState
 from robot_agent.tasks import kitting, tidy
 from robot_agent.tasks.disturbances import (
@@ -157,6 +158,28 @@ def main(argv: list[str] | None = None) -> None:
         help="Path to the scene YAML config (default: configs/scene/default.yaml).",
     )
     parser.add_argument(
+        "--catalog",
+        default=None,
+        help="Path to the object catalog YAML (default: configs/objects/catalog.yaml).",
+    )
+    parser.add_argument(
+        "--objects",
+        default=None,
+        help="Optional comma-separated subset of catalog objects to sample from.",
+    )
+    parser.add_argument(
+        "--background",
+        choices=SUPPORTED_BACKGROUNDS,
+        default=None,
+        help="Override scene background kind (lab_room, studio, generic_grey).",
+    )
+    parser.add_argument(
+        "--leader",
+        choices=("hold", "teacher"),
+        default="hold",
+        help="Who drives the arm: 'hold' keeps ready pose; 'teacher' solves the task (default: hold).",
+    )
+    parser.add_argument(
         "--disturbance",
         choices=("none", "move", "drop", "add"),
         default="none",
@@ -180,7 +203,12 @@ def main(argv: list[str] | None = None) -> None:
     args = parser.parse_args(argv)
 
     scene_cfg = load_scene_config(args.config)
-    catalog = load_catalog()
+    if args.background is not None:
+        scene_cfg = replace(scene_cfg, background=replace(scene_cfg.background, kind=args.background))
+    catalog = load_catalog(args.catalog)
+    if args.objects:
+        only = [p.strip() for p in args.objects.split(",") if p.strip()]
+        catalog = filter_catalog(catalog, only)
     episode = _load_episode(args, catalog)
     place_pairs = _parse_place(args.place, episode, catalog)
     items, disturbance = _setup_disturbance(args.disturbance, episode, catalog)
@@ -189,11 +217,31 @@ def main(argv: list[str] | None = None) -> None:
     print(f"Task: {episode.task} (seed={episode.seed}, time_limit={episode.time_limit_s:.1f}s)")
     print(f"Instruction: {episode.instruction}")
     print(f"Objects: {', '.join(objects)}")
-    print("Tip: double-click an object and Ctrl+right-drag to move it in the viewer,")
-    print("     or rerun with --place object=container,... to move objects without the mouse.")
+    if args.leader == "hold":
+        print("Tip: rerun with --leader teacher to watch the arm solve the task,")
+        print("     or --place object=container,... to move objects without the arm.")
 
     follower = SimFollower(scene_cfg, items=items, catalog=catalog)
     state = PrivilegedState(follower.model, follower.data)
+
+    teacher: PrivilegedTeacher | None = None
+    if args.leader == "teacher":
+        teacher_cfg = load_teacher_config()
+        ik = make_tool_ik(follower.model, teacher_cfg)
+
+        def _on_phase(t: float, obj: str, phase: str) -> None:
+            print(f"[t={t:5.1f}s] {obj}: {phase}")
+
+        teacher = PrivilegedTeacher(
+            scene_cfg,
+            episode,
+            catalog,
+            state,
+            ik,
+            teacher_cfg=teacher_cfg,
+            gripper_range=follower.gripper_range,
+            on_phase=_on_phase,
+        )
 
     scorer: kitting.KittingScorer | tidy.TidyScorer
     if episode.task == "order_kitting":
@@ -208,6 +256,8 @@ def main(argv: list[str] | None = None) -> None:
     next_print_s = 0.0
 
     try:
+        import mujoco.viewer
+
         with mujoco.viewer.launch_passive(follower.model, follower.data) as viewer:
             if not hold_before_start(viewer, args.start_delay):
                 return
@@ -217,7 +267,8 @@ def main(argv: list[str] | None = None) -> None:
                 if args.duration is not None and sim_t >= args.duration:
                     break
 
-                follower.send_action(scene_cfg.home_pose)
+                action = scene_cfg.home_pose if teacher is None else teacher.get_action(sim_t)
+                follower.send_action(action)
                 follower.step()
                 if place_pairs and sim_t >= PLACE_AT_S:
                     with viewer.lock():

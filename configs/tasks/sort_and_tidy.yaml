@@ -1,5 +1,5 @@
 n_objects: [4, 6]
-categories: {stationery: bin_left, toy: bin_right}
+categories: {food: bin_left, tool: bin_right}
 container_slots:
   bin_left:  {pos: [0.16, 0.22], jitter: 0.02}
   bin_right: {pos: [0.16, -0.22], jitter: 0.02}

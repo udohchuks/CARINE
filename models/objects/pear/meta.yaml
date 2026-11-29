@@ -1,0 +1,12 @@
+source_repo: ll4ma-lab/ycb-fixed-meshes (google_16k)
+source_model: 016_pear
+size:
+- 0.053237
+- 0.080364
+- 0.05253
+rest_height: 0.026265
+visual_mesh: model.obj
+texture: texture.png
+collision_meshes:
+- file: model_collision_0.obj
+  volume: 9.8415637e-05

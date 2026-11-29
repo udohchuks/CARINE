@@ -1,0 +1,12 @@
+source_repo: ll4ma-lab/ycb-fixed-meshes (google_16k)
+source_model: 026_sponge
+size:
+- 0.051446
+- 0.072873
+- 0.012355
+rest_height: 0.006177
+visual_mesh: model.obj
+texture: texture.png
+collision_meshes:
+- file: model_collision_0.obj
+  volume: 3.1785805e-05

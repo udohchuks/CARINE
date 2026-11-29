@@ -41,13 +41,18 @@ def main(argv: list[str] | None = None) -> None:
         help="First seed to use (default: 0). Use 0-999 for dev, 10000-10999 for held-out tests.",
     )
     parser.add_argument(
+        "--catalog",
+        default=None,
+        help="Object catalog YAML (default: configs/objects/catalog.yaml).",
+    )
+    parser.add_argument(
         "--out",
         default=None,
         help="Output JSONL path (default: outputs/episodes/<task>_<seed_start>_<n>.jsonl).",
     )
     args = parser.parse_args(argv)
 
-    catalog = load_catalog()
+    catalog = load_catalog(args.catalog)
     if args.task == "order_kitting":
         task_cfg = kitting.load_kitting_config()
         episodes = [

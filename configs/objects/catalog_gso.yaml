@@ -1,0 +1,87 @@
+objects:
+  police_car:
+    category: machine
+    colour: white
+    shape: mesh
+    asset: models/objects/police_car
+    mass: 0.045
+    friction: 0.9
+  school_bus:
+    category: machine
+    colour: yellow
+    shape: mesh
+    asset: models/objects/school_bus
+    mass: 0.040
+    friction: 0.9
+  robot_chrome:
+    category: machine
+    colour: silver
+    shape: mesh
+    asset: models/objects/robot_chrome
+    mass: 0.040
+    friction: 0.9
+  robot_orange:
+    category: machine
+    colour: orange
+    shape: mesh
+    asset: models/objects/robot_orange
+    mass: 0.040
+    friction: 0.9
+  robot_panda:
+    category: machine
+    colour: white
+    shape: mesh
+    asset: models/objects/robot_panda
+    mass: 0.040
+    friction: 0.9
+  toy_dog:
+    category: animal
+    colour: brown
+    shape: mesh
+    asset: models/objects/toy_dog
+    mass: 0.030
+    friction: 0.9
+  bull:
+    category: animal
+    colour: brown
+    shape: mesh
+    asset: models/objects/bull
+    mass: 0.050
+    friction: 0.9
+  lion:
+    category: animal
+    colour: tan
+    shape: mesh
+    asset: models/objects/lion
+    mass: 0.050
+    friction: 0.9
+  ladybug:
+    category: animal
+    colour: red
+    shape: mesh
+    asset: models/objects/ladybug
+    mass: 0.025
+    friction: 0.9
+
+containers:
+  box:
+    inner_size: [0.14, 0.12, 0.06]   # [x, y, z] inner cavity in metres
+    wall: 0.004
+    mass: 0.25
+    colour: brown
+    friction: 0.8
+    rgba: [0.58, 0.40, 0.24, 1.0]
+  bin_left:
+    inner_size: [0.14, 0.12, 0.06]
+    wall: 0.004
+    mass: 0.25
+    colour: light blue
+    friction: 0.8
+    rgba: [0.55, 0.78, 0.95, 1.0]
+  bin_right:
+    inner_size: [0.14, 0.12, 0.06]
+    wall: 0.004
+    mass: 0.25
+    colour: light green
+    friction: 0.8
+    rgba: [0.58, 0.88, 0.62, 1.0]

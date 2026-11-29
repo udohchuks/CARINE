@@ -1,0 +1,75 @@
+source_repo: kevinzakka/mujoco_scanned_objects
+source_commit: 6ff8d275cebfd5b47e49685e3cfbe64b20e49a3c
+source_model: Toysmith_Windem_Up_Flippin_Animals_Dog
+size:
+- 0.034129
+- 0.047722
+- 0.049178
+rest_height: 0.024589
+visual_mesh: model.obj
+texture: texture.png
+collision_meshes:
+- file: model_collision_0.obj
+  volume: 9.53586e-07
+- file: model_collision_1.obj
+  volume: 1.851021e-06
+- file: model_collision_2.obj
+  volume: 3.773806e-06
+- file: model_collision_3.obj
+  volume: 9.84944e-07
+- file: model_collision_4.obj
+  volume: 3.853588e-06
+- file: model_collision_5.obj
+  volume: 2.033074e-06
+- file: model_collision_6.obj
+  volume: 1.683874e-06
+- file: model_collision_7.obj
+  volume: 2.154056e-06
+- file: model_collision_8.obj
+  volume: 9.36004e-07
+- file: model_collision_9.obj
+  volume: 8.85861e-07
+- file: model_collision_10.obj
+  volume: 1.219339e-06
+- file: model_collision_11.obj
+  volume: 5.97085e-07
+- file: model_collision_12.obj
+  volume: 2.782809e-06
+- file: model_collision_13.obj
+  volume: 5.51964e-07
+- file: model_collision_14.obj
+  volume: 2.32474e-07
+- file: model_collision_15.obj
+  volume: 3.28094e-07
+- file: model_collision_16.obj
+  volume: 5.20042e-07
+- file: model_collision_17.obj
+  volume: 2.72787e-07
+- file: model_collision_18.obj
+  volume: 1.93749e-07
+- file: model_collision_19.obj
+  volume: 4.20317e-07
+- file: model_collision_20.obj
+  volume: 1.7767e-07
+- file: model_collision_21.obj
+  volume: 2.275e-07
+- file: model_collision_22.obj
+  volume: 5.25655e-07
+- file: model_collision_23.obj
+  volume: 2.95554e-07
+- file: model_collision_24.obj
+  volume: 8.7443e-07
+- file: model_collision_25.obj
+  volume: 2.94697e-07
+- file: model_collision_26.obj
+  volume: 2.48853e-07
+- file: model_collision_27.obj
+  volume: 2.12847e-07
+- file: model_collision_28.obj
+  volume: 8.19576e-07
+- file: model_collision_29.obj
+  volume: 9.3353e-08
+- file: model_collision_30.obj
+  volume: 6.0856e-07
+- file: model_collision_31.obj
+  volume: 9.68371e-07

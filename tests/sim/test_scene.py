@@ -96,3 +96,11 @@ def test_scene_camera_points_at_look_at() -> None:
 
     assert np.allclose(cam_pos, cam_cfg.pos, atol=1e-6)
     assert np.allclose(look_dir, expected_dir, atol=1e-6)
+
+
+@pytest.mark.parametrize("bg_kind", ["lab_room", "studio", "generic_grey"])
+def test_supported_backgrounds_compile(bg_kind: str) -> None:
+    cfg = load_scene_config(DEFAULT_CONFIG)
+    custom_cfg = replace(cfg, background=replace(cfg.background, kind=bg_kind))
+    model = build_model(custom_cfg)
+    assert model.nbody > 1

@@ -57,12 +57,12 @@ def test_layout_200_seeds_no_overlaps_and_inside_region() -> None:
         "bin_right": ContainerSlot((0.16, -0.22), jitter=0.02),
     }
     object_names = [
-        "blue_pen",
-        "pink_eraser",
-        "yellow_notepad",
-        "red_toy_car",
-        "green_block",
-        "white_die",
+        "lemon",
+        "strawberry",
+        "pear",
+        "marker",
+        "padlock",
+        "sponge",
     ]
 
     for seed in range(200):
@@ -99,7 +99,7 @@ def test_layout_200_seeds_no_overlaps_and_inside_region() -> None:
 
 def test_same_seed_gives_same_layout() -> None:
     catalog = load_catalog()
-    names = ["blue_pen", "red_toy_car", "green_block", "red_ball"]
+    names = ["lemon", "marker", "padlock", "sponge"]
     a = place_objects(names, catalog, random.Random(42))
     b = place_objects(names, catalog, random.Random(42))
     assert a == b

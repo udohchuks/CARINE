@@ -1,0 +1,17 @@
+Meshes and textures in this directory are derived from two CC-BY 4.0 datasets:
+
+1. YCB Object and Model Set (CC-BY 4.0):
+   Calli, B., Singh, A., Walsman, A., Srinivasa, S., Abbeel, P., & Dollar, A. M.
+   (2015). The YCB object and Model set: Towards common benchmarks for
+   manipulation research. ICAR 2015.
+   https://www.ycbbenchmarks.com/
+
+2. Google Scanned Objects (CC-BY 4.0):
+   Downs, L., Francis, A., Koenig, N., Kinman, B., Hickman, R., Reymann, K.,
+   McHugh, T. B., & Vanhoucke, V. (2022). Google Scanned Objects: A High-Quality
+   Dataset of 3D Scanned Household Items. ICRA 2022.
+   MuJoCo conversion: kevinzakka/mujoco_scanned_objects (MIT for XML; CC-BY 4.0
+   for meshes and textures).
+
+Creative Commons Attribution 4.0 International License:
+  https://creativecommons.org/licenses/by/4.0/

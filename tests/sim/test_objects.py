@@ -7,11 +7,37 @@ import mujoco
 import numpy as np
 import pytest
 
-from robot_agent.sim.objects import PlacedItem, add_items, load_catalog
+from robot_agent.sim.objects import PlacedItem, add_items, filter_catalog, load_catalog
+
+PRIMITIVE_CATALOG = Path("configs/objects/catalog_primitive.yaml")
+GSO_CATALOG = Path("configs/objects/catalog_gso.yaml")
+ALL_CATALOG = Path("configs/objects/catalog_all.yaml")
 
 
 def test_load_default_catalog() -> None:
     catalog = load_catalog()
+    assert len(catalog.objects) == 10
+    assert set(catalog.containers.keys()) == {"box", "bin_left", "bin_right"}
+    for spec in catalog.objects.values():
+        assert spec.shape == "mesh"
+        assert len(spec.size) == 3
+        assert all(s > 0.0 for s in spec.size)
+        assert len(spec.collision_meshes) >= 1
+        assert spec.asset is not None and spec.asset.is_dir()
+
+
+def test_load_alternate_catalogs_and_filter() -> None:
+    gso = load_catalog(GSO_CATALOG)
+    assert len(gso.objects) == 9
+    combined = load_catalog(ALL_CATALOG)
+    assert len(combined.objects) == 19
+    subset = filter_catalog(combined, ["lemon", "marker", "police_car"])
+    assert set(subset.objects.keys()) == {"lemon", "marker", "police_car"}
+    assert set(subset.containers.keys()) == {"box", "bin_left", "bin_right"}
+
+
+def test_load_primitive_catalog() -> None:
+    catalog = load_catalog(PRIMITIVE_CATALOG)
     assert len(catalog.objects) == 12
     assert set(catalog.containers.keys()) == {"box", "bin_left", "bin_right"}
     assert catalog.objects["blue_pen"].horizontal is True
@@ -45,8 +71,8 @@ def test_unknown_key_rejected(tmp_path: Path) -> None:
         load_catalog(bad)
 
 
-def test_add_all_shapes_and_container() -> None:
-    catalog = load_catalog()
+def test_add_all_primitive_shapes_and_container() -> None:
+    catalog = load_catalog(PRIMITIVE_CATALOG)
     spec = mujoco.MjSpec()
     items = [
         PlacedItem("green_block", (0.20, 0.0), yaw=0.2),
@@ -82,6 +108,36 @@ def test_add_all_shapes_and_container() -> None:
     assert math.isclose(model.body("box").mass[0], 0.25, abs_tol=1e-6)
 
 
+def test_add_mesh_object_has_catalog_mass_and_textured_visual() -> None:
+    catalog = load_catalog()
+    spec = mujoco.MjSpec()
+    items = [
+        PlacedItem("lemon", (0.20, 0.0), yaw=0.2),
+        PlacedItem("marker", (0.22, 0.12), yaw=-0.3),
+    ]
+    add_items(spec, catalog, items, table_top_z=0.75)
+    model = spec.compile()
+
+    for name in ("lemon", "marker"):
+        obj_spec = catalog.objects[name]
+        assert math.isclose(model.body(name).mass[0], obj_spec.mass, abs_tol=1e-6)
+
+        vis_geom = model.geom(f"{name}_visual")
+        assert vis_geom.type == mujoco.mjtGeom.mjGEOM_MESH
+        assert vis_geom.group == 2
+        assert vis_geom.contype == 0
+        assert vis_geom.conaffinity == 0
+        assert vis_geom.matid >= 0
+
+        body_id = model.body(name).id
+        col_geoms = [
+            i
+            for i in range(model.ngeom)
+            if model.geom_bodyid[i] == body_id and model.geom_group[i] == 3
+        ]
+        assert len(col_geoms) == len(obj_spec.collision_meshes)
+
+
 class _DummyRenderer:
     def __init__(self, sizes: dict[str, tuple[int, int]]) -> None:
         self._sizes = sizes
@@ -99,8 +155,9 @@ def test_follower_with_placed_items_stays_resting_on_table() -> None:
     cfg = load_scene_config()
     catalog = load_catalog()
     items = [
-        PlacedItem("green_block", (0.20, 0.05), yaw=0.3),
-        PlacedItem("blue_pen", (0.22, -0.05), yaw=0.1),
+        PlacedItem("lemon", (0.20, 0.06), yaw=0.3),
+        PlacedItem("marker", (0.22, -0.05), yaw=0.1),
+        PlacedItem("foam_brick", (0.26, 0.02), yaw=-0.4),
         PlacedItem("box", (0.18, -0.20), yaw=0.0),
     ]
     dummy = _DummyRenderer({k: v.size for k, v in cfg.cameras.items()})

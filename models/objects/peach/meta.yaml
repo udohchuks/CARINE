@@ -1,0 +1,12 @@
+source_repo: ycb-benchmarks/google_16k
+source_model: 015_peach
+size:
+- 0.052805
+- 0.053237
+- 0.049848
+rest_height: 0.024924
+visual_mesh: model.obj
+texture: texture.png
+collision_meshes:
+- file: model_collision_0.obj
+  volume: 7.1983928e-05

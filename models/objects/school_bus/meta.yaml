@@ -1,0 +1,75 @@
+source_repo: kevinzakka/mujoco_scanned_objects
+source_commit: 6ff8d275cebfd5b47e49685e3cfbe64b20e49a3c
+source_model: SCHOOL_BUS
+size:
+- 0.030878
+- 0.097446
+- 0.037479
+rest_height: 0.01874
+visual_mesh: model.obj
+texture: texture.png
+collision_meshes:
+- file: model_collision_0.obj
+  volume: 6.088455e-06
+- file: model_collision_1.obj
+  volume: 1.0477982e-05
+- file: model_collision_2.obj
+  volume: 1.831779e-06
+- file: model_collision_3.obj
+  volume: 3.84046e-06
+- file: model_collision_4.obj
+  volume: 2.943751e-06
+- file: model_collision_5.obj
+  volume: 6.05874e-07
+- file: model_collision_6.obj
+  volume: 1.329394e-06
+- file: model_collision_7.obj
+  volume: 8.90936e-07
+- file: model_collision_8.obj
+  volume: 1.334031e-06
+- file: model_collision_9.obj
+  volume: 1.073997e-06
+- file: model_collision_10.obj
+  volume: 3.255624e-06
+- file: model_collision_11.obj
+  volume: 7.01642e-07
+- file: model_collision_12.obj
+  volume: 6.0683e-07
+- file: model_collision_13.obj
+  volume: 7.32042e-07
+- file: model_collision_14.obj
+  volume: 5.01383e-07
+- file: model_collision_15.obj
+  volume: 1.4699034e-05
+- file: model_collision_16.obj
+  volume: 9.971019e-06
+- file: model_collision_17.obj
+  volume: 4.877469e-06
+- file: model_collision_18.obj
+  volume: 2.761991e-06
+- file: model_collision_19.obj
+  volume: 2.913016e-06
+- file: model_collision_20.obj
+  volume: 2.155423e-06
+- file: model_collision_21.obj
+  volume: 6.81928e-07
+- file: model_collision_22.obj
+  volume: 3.184355e-06
+- file: model_collision_23.obj
+  volume: 1.402497e-06
+- file: model_collision_24.obj
+  volume: 2.444335e-06
+- file: model_collision_25.obj
+  volume: 1.005217e-06
+- file: model_collision_26.obj
+  volume: 3.489383e-06
+- file: model_collision_27.obj
+  volume: 1.0463e-08
+- file: model_collision_28.obj
+  volume: 3.471488e-06
+- file: model_collision_29.obj
+  volume: 1.292837e-06
+- file: model_collision_30.obj
+  volume: 1.958371e-06
+- file: model_collision_31.obj
+  volume: 1.695012e-06

@@ -5,10 +5,10 @@ table:
   size: [0.8, 0.6]                   # metres (x, y)
   height: 0.75
   thickness: 0.03
-  rgba: [0.2, 0.2, 0.2, 1.0]
+  rgba: [0.76, 0.72, 0.67, 1.0]
   friction: 0.8
 background:
-  kind: generic_grey                 # only kind for now
+  kind: lab_room                     # lab_room | studio | generic_grey
 cameras:
   scene:
     pos: [0.45, 0.0, 1.35]           # world metres
@@ -19,7 +19,11 @@ cameras:
     name_in_model: wrist_cam
     size: [640, 480]
 physics:
-  substeps: 7                        # timestep = 1 / (rate_hz * substeps), about 0.00476 s
+  substeps: 12                       # timestep = 1 / (rate_hz * substeps), about 0.00278 s
+  cone: elliptic
+  impratio: 50.0
+  noslip_iterations: 15
+  iterations: 50
 control:
   rate_hz: 30
 viewer:                              # mouse drag (Ctrl + right-drag); force grows with distance x mass x stiffness

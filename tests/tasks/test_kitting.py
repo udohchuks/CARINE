@@ -23,15 +23,21 @@ def _place_in_box(
 ) -> None:
     box_pos, _ = state.body_pose("box")
     box_spec = catalog.containers["box"]
-    offsets = [(-0.03, -0.02), (0.03, -0.02), (-0.03, 0.02), (0.03, 0.02), (0.0, 0.0)]
+    offsets = [(0.0, -0.028), (0.0, 0.028), (-0.03, 0.0), (0.03, 0.0), (0.0, 0.0)]
     for idx, name in enumerate(names):
         jnt_id = follower.model.joint(f"{name}_freejoint").id
         adr = follower.model.jnt_qposadr[jnt_id]
         dof = follower.model.jnt_dofadr[jnt_id]
         dx, dy = offsets[idx % len(offsets)]
-        z = float(box_pos[2]) + box_spec.wall + catalog.objects[name].resting_z_offset() + 0.002
+        obj_spec = catalog.objects[name]
+        z = float(box_pos[2]) + box_spec.wall + obj_spec.resting_z_offset() + 0.002
         follower.data.qpos[adr : adr + 3] = [float(box_pos[0]) + dx, float(box_pos[1]) + dy, z]
-        follower.data.qpos[adr + 3 : adr + 7] = [1.0, 0.0, 0.0, 0.0]
+        # Align long objects with the box's wider X axis so they do not clip the Y walls.
+        if obj_spec.shape in ("box", "mesh") and obj_spec.size[1] > obj_spec.size[0]:
+            half = 0.5**0.5
+            follower.data.qpos[adr + 3 : adr + 7] = [half, 0.0, 0.0, half]
+        else:
+            follower.data.qpos[adr + 3 : adr + 7] = [1.0, 0.0, 0.0, 0.0]
         follower.data.qvel[dof : dof + 6] = 0.0
     mujoco.mj_forward(follower.model, follower.data)
 
@@ -70,9 +76,11 @@ def test_kitting_success_when_targets_placed_in_box() -> None:
 
     dt = 1.0 / scene_cfg.control.rate_hz
     result = scorer.score(state, 0.0)
-    for step_idx in range(1, 95):  # ~3.1 s
+    for step_idx in range(1, 130):  # ~4.3 s
         follower.step()
         result = scorer.score(state, step_idx * dt)
+        if result.done:
+            break
 
     assert result.success is True
     assert result.done is True

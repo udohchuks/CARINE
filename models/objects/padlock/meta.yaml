@@ -1,0 +1,12 @@
+source_repo: ll4ma-lab/ycb-fixed-meshes (google_16k)
+source_model: 038_padlock
+size:
+- 0.050899
+- 0.051722
+- 0.022147
+rest_height: 0.011074
+visual_mesh: model.obj
+texture: texture.png
+collision_meshes:
+- file: model_collision_0.obj
+  volume: 2.0062083e-05

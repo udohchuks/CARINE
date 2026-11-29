@@ -1,0 +1,12 @@
+source_repo: ll4ma-lab/ycb-fixed-meshes (google_16k)
+source_model: 018_plum
+size:
+- 0.051471
+- 0.049447
+- 0.047736
+rest_height: 0.023868
+visual_mesh: model.obj
+texture: texture.png
+collision_meshes:
+- file: model_collision_0.obj
+  volume: 6.2823498e-05

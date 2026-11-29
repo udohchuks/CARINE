@@ -1,0 +1,75 @@
+source_repo: kevinzakka/mujoco_scanned_objects
+source_commit: 6ff8d275cebfd5b47e49685e3cfbe64b20e49a3c
+source_model: Schleich_Hereford_Bull
+size:
+- 0.032162
+- 0.103676
+- 0.062607
+rest_height: 0.031303
+visual_mesh: model.obj
+texture: texture.png
+collision_meshes:
+- file: model_collision_0.obj
+  volume: 2.711125e-06
+- file: model_collision_1.obj
+  volume: 1.7270042e-05
+- file: model_collision_2.obj
+  volume: 1.716261e-06
+- file: model_collision_3.obj
+  volume: 1.375619e-06
+- file: model_collision_4.obj
+  volume: 6.7453e-07
+- file: model_collision_5.obj
+  volume: 1.4126377e-05
+- file: model_collision_6.obj
+  volume: 3.340787e-06
+- file: model_collision_7.obj
+  volume: 5.218498e-06
+- file: model_collision_8.obj
+  volume: 1.857125e-06
+- file: model_collision_9.obj
+  volume: 8.26939e-07
+- file: model_collision_10.obj
+  volume: 1.983805e-06
+- file: model_collision_11.obj
+  volume: 3.53912e-07
+- file: model_collision_12.obj
+  volume: 2.62522e-06
+- file: model_collision_13.obj
+  volume: 5.765317e-06
+- file: model_collision_14.obj
+  volume: 2.711914e-06
+- file: model_collision_15.obj
+  volume: 4.86413e-07
+- file: model_collision_16.obj
+  volume: 8.59148e-07
+- file: model_collision_17.obj
+  volume: 1.430097e-06
+- file: model_collision_18.obj
+  volume: 8.01457e-07
+- file: model_collision_19.obj
+  volume: 1.482575e-06
+- file: model_collision_20.obj
+  volume: 4.90179e-07
+- file: model_collision_21.obj
+  volume: 1.521631e-06
+- file: model_collision_22.obj
+  volume: 9.8179e-07
+- file: model_collision_23.obj
+  volume: 5.20991e-07
+- file: model_collision_24.obj
+  volume: 1.587881e-06
+- file: model_collision_25.obj
+  volume: 6.35889e-07
+- file: model_collision_26.obj
+  volume: 2.77622e-07
+- file: model_collision_27.obj
+  volume: 3.05176e-07
+- file: model_collision_28.obj
+  volume: 2.02951e-07
+- file: model_collision_29.obj
+  volume: 1.13279e-07
+- file: model_collision_30.obj
+  volume: 3.72252e-07
+- file: model_collision_31.obj
+  volume: 2.09849e-07

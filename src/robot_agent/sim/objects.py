@@ -18,6 +18,7 @@ _SHAPE_SIZE_LEN: dict[str, int] = {
     "box": 3,
     "cylinder": 2,
     "sphere": 1,
+    "mesh": 3,
 }
 
 
@@ -34,11 +35,18 @@ class ObjectSpec:
     friction: float
     rgba: tuple[float, float, float, float]
     horizontal: bool = False
+    asset: Path | None = None
+    rest_height: float | None = None
+    visual_mesh: str | None = None
+    texture: str | None = None
+    collision_meshes: tuple[tuple[str, float], ...] = ()
 
     def resting_z_offset(self) -> float:
         """Height from the table top to this object's centre when resting flat."""
         if self.shape == "box":
             return self.size[2] / 2.0
+        if self.shape == "mesh":
+            return self.rest_height if self.rest_height is not None else self.size[2] / 2.0
         if self.shape == "cylinder":
             return self.size[0] if self.horizontal else self.size[1] / 2.0
         if self.shape == "sphere":
@@ -47,7 +55,7 @@ class ObjectSpec:
 
     def footprint_radius(self) -> float:
         """Half of the object's longest horizontal side, used for overlap checks."""
-        if self.shape == "box":
+        if self.shape in ("box", "mesh"):
             return max(self.size[0], self.size[1]) / 2.0
         if self.shape == "cylinder":
             return self.size[1] / 2.0 if self.horizontal else self.size[0]
@@ -143,17 +151,84 @@ def _as_floats(value: Any, length: int, field: str) -> tuple[float, ...]:
     return tuple(float(v) for v in value)
 
 
+def _parse_mesh_meta(asset_dir: Path, section: str) -> tuple[
+    tuple[float, float, float],
+    float,
+    str,
+    str,
+    tuple[tuple[str, float], ...],
+]:
+    meta_path = asset_dir / "meta.yaml"
+    if not meta_path.is_file():
+        raise FileNotFoundError(f"Missing mesh metadata file: {meta_path}")
+    raw = yaml.safe_load(meta_path.read_text(encoding="utf-8"))
+    meta = _check_keys(
+        raw,
+        required={"size", "rest_height", "visual_mesh", "texture", "collision_meshes"},
+        optional={"source_repo", "source_commit", "source_model"},
+        section=f"{section}.meta",
+    )
+    size_t = _as_floats(meta["size"], 3, f"{section}.meta.size")
+    size = (size_t[0], size_t[1], size_t[2])
+    rest_height = float(meta["rest_height"])
+    visual_mesh = str(meta["visual_mesh"])
+    texture = str(meta["texture"])
+    col_raw = meta["collision_meshes"]
+    if not isinstance(col_raw, list) or not col_raw:
+        raise ValueError(f"Field '{section}.meta.collision_meshes' must be a non-empty list")
+    collision_meshes: list[tuple[str, float]] = []
+    for idx, entry in enumerate(col_raw):
+        item = _check_keys(entry, required={"file", "volume"}, section=f"{section}.meta.col[{idx}]")
+        collision_meshes.append((str(item["file"]), float(item["volume"])))
+    return size, rest_height, visual_mesh, texture, tuple(collision_meshes)
+
+
 def _parse_object(name: str, raw: Any) -> ObjectSpec:
     section = f"objects.{name}"
+    if not isinstance(raw, dict):
+        raise TypeError(f"Section '{section}' must be a mapping, got {type(raw).__name__}")
+    shape = str(raw.get("shape", ""))
+    if shape not in _SHAPE_SIZE_LEN:
+        raise ValueError(f"Unsupported shape {shape!r} in '{section}'")
+
+    if shape == "mesh":
+        data = _check_keys(
+            raw,
+            required={"category", "colour", "shape", "asset", "mass", "friction"},
+            optional={"rgba"},
+            section=section,
+        )
+        asset_dir = resolve_path(str(data["asset"]))
+        size, rest_height, visual_mesh, texture, collision_meshes = _parse_mesh_meta(
+            asset_dir, section
+        )
+        rgba = (
+            _as_floats(data["rgba"], 4, f"{section}.rgba")
+            if "rgba" in data
+            else (1.0, 1.0, 1.0, 1.0)
+        )
+        return ObjectSpec(
+            name=name,
+            category=str(data["category"]),
+            colour=str(data["colour"]),
+            shape=shape,
+            size=size,
+            mass=float(data["mass"]),
+            friction=float(data["friction"]),
+            rgba=(rgba[0], rgba[1], rgba[2], rgba[3]),
+            asset=asset_dir,
+            rest_height=rest_height,
+            visual_mesh=visual_mesh,
+            texture=texture,
+            collision_meshes=collision_meshes,
+        )
+
     data = _check_keys(
         raw,
         required={"category", "colour", "shape", "size", "mass", "friction", "rgba"},
         optional={"horizontal"},
         section=section,
     )
-    shape = str(data["shape"])
-    if shape not in _SHAPE_SIZE_LEN:
-        raise ValueError(f"Unsupported shape {shape!r} in '{section}'")
     size = _as_floats(data["size"], _SHAPE_SIZE_LEN[shape], f"{section}.size")
     rgba = _as_floats(data["rgba"], 4, f"{section}.rgba")
     return ObjectSpec(
@@ -212,8 +287,72 @@ def load_catalog(path: str | Path | None = None) -> Catalog:
     return Catalog(objects=objects, containers=containers)
 
 
+def filter_catalog(catalog: Catalog, only_objects: list[str] | tuple[str, ...] | None) -> Catalog:
+    """Return a copy of ``catalog`` restricted to ``only_objects`` (containers unchanged)."""
+    if only_objects is None:
+        return catalog
+    missing = [name for name in only_objects if name not in catalog.objects]
+    if missing:
+        known = ", ".join(sorted(catalog.objects))
+        raise KeyError(f"Unknown object(s) {missing}; available in catalog: {known}")
+    return Catalog(
+        objects={name: catalog.objects[name] for name in only_objects},
+        containers=dict(catalog.containers),
+    )
+
+
 def _yaw_quat(yaw: float) -> list[float]:
     return [math.cos(yaw / 2.0), 0.0, 0.0, math.sin(yaw / 2.0)]
+
+
+def _add_mesh_object_geoms(spec: mujoco.MjSpec, body: mujoco.MjsBody, obj: ObjectSpec) -> None:
+    assert obj.asset is not None
+    assert obj.visual_mesh is not None
+    assert obj.texture is not None
+
+    tex = spec.add_texture()
+    tex.name = f"{obj.name}_tex"
+    tex.type = mujoco.mjtTexture.mjTEXTURE_2D
+    tex.file = str((obj.asset / obj.texture).resolve())
+
+    mat = spec.add_material()
+    mat.name = f"{obj.name}_mat"
+    mat.textures[mujoco.mjtTextureRole.mjTEXROLE_RGB] = tex.name
+    mat.specular = 0.25
+    mat.shininess = 0.35
+
+    vis_mesh = spec.add_mesh()
+    vis_mesh.name = f"{obj.name}_vis_mesh"
+    vis_mesh.file = str((obj.asset / obj.visual_mesh).resolve())
+
+    vis_geom = body.add_geom()
+    vis_geom.name = f"{obj.name}_visual"
+    vis_geom.type = mujoco.mjtGeom.mjGEOM_MESH
+    vis_geom.meshname = vis_mesh.name
+    vis_geom.material = mat.name
+    vis_geom.group = 2
+    vis_geom.contype = 0
+    vis_geom.conaffinity = 0
+    vis_geom.mass = 0.0
+
+    weights = [max(vol, 1e-12) for _, vol in obj.collision_meshes]
+    total_weight = sum(weights)
+
+    for idx, ((col_file, _), weight) in enumerate(zip(obj.collision_meshes, weights, strict=True)):
+        col_mesh = spec.add_mesh()
+        col_mesh.name = f"{obj.name}_col_{idx}_mesh"
+        col_mesh.file = str((obj.asset / col_file).resolve())
+
+        col_geom = body.add_geom()
+        col_geom.name = f"{obj.name}_col_{idx}"
+        col_geom.type = mujoco.mjtGeom.mjGEOM_MESH
+        col_geom.meshname = col_mesh.name
+        col_geom.group = 3
+        col_geom.contype = 1
+        col_geom.conaffinity = 1
+        col_geom.mass = obj.mass * (weight / total_weight)
+        col_geom.friction = [obj.friction, 0.005, 0.002]
+        col_geom.condim = 6
 
 
 def _add_object_body(
@@ -228,6 +367,10 @@ def _add_object_body(
     body.pos = [pos_xy[0], pos_xy[1], table_top_z + obj.resting_z_offset()]
     body.quat = _yaw_quat(yaw)
     body.add_freejoint(name=f"{obj.name}_freejoint")
+
+    if obj.shape == "mesh":
+        _add_mesh_object_geoms(spec, body, obj)
+        return
 
     geom = body.add_geom()
     geom.name = f"{obj.name}_geom"
@@ -278,6 +421,12 @@ def _add_container_body(
         ("wall_pos_y", [0.0, (iy + w) / 2.0, w + iz / 2.0], [ix / 2.0, w / 2.0, iz / 2.0]),
         ("wall_neg_y", [0.0, -(iy + w) / 2.0, w + iz / 2.0], [ix / 2.0, w / 2.0, iz / 2.0]),
     )
+    mat = spec.add_material()
+    mat.name = f"{cont.name}_mat"
+    mat.rgba = list(cont.rgba)
+    mat.specular = 0.08
+    mat.shininess = 0.15
+
     for suffix, pos, half_size in parts:
         geom = body.add_geom()
         geom.name = f"{cont.name}_{suffix}"
@@ -285,6 +434,7 @@ def _add_container_body(
         geom.pos = pos
         geom.size = half_size
         geom.mass = part_mass
+        geom.material = mat.name
         geom.rgba = list(cont.rgba)
         geom.friction = [cont.friction, 0.005, 0.0001]
 

@@ -1,102 +1,74 @@
 objects:
-  blue_pen:
-    category: stationery
-    colour: blue
-    shape: cylinder
-    size: [0.006, 0.14]              # [radius, length] in metres
-    horizontal: true
-    mass: 0.012
-    friction: 0.8
-    rgba: [0.15, 0.35, 0.85, 1.0]
-  red_pen:
-    category: stationery
-    colour: red
-    shape: cylinder
-    size: [0.006, 0.14]
-    horizontal: true
-    mass: 0.012
-    friction: 0.8
-    rgba: [0.85, 0.18, 0.18, 1.0]
-  pink_eraser:
-    category: stationery
-    colour: pink
-    shape: box
-    size: [0.05, 0.02, 0.012]        # [x, y, z] full extents in metres
-    mass: 0.02
-    friction: 1.0
-    rgba: [0.95, 0.55, 0.70, 1.0]
-  white_eraser:
-    category: stationery
-    colour: white
-    shape: box
-    size: [0.05, 0.02, 0.012]
-    mass: 0.02
-    friction: 1.0
-    rgba: [0.94, 0.94, 0.92, 1.0]
-  glue_stick:
-    category: stationery
-    colour: white
-    shape: cylinder
-    size: [0.012, 0.09]
-    mass: 0.03
-    friction: 0.9
-    rgba: [0.92, 0.92, 0.95, 1.0]
-  yellow_notepad:
-    category: stationery
+  lemon:
+    category: food
     colour: yellow
-    shape: box
-    size: [0.05, 0.04, 0.02]
-    mass: 0.03
+    shape: mesh
+    asset: models/objects/lemon
+    mass: 0.045
     friction: 0.9
-    rgba: [0.95, 0.85, 0.25, 1.0]
-  red_toy_car:
-    category: toy
+  strawberry:
+    category: food
     colour: red
-    shape: box
-    size: [0.07, 0.03, 0.025]
-    mass: 0.05
-    friction: 0.8
-    rgba: [0.82, 0.15, 0.15, 1.0]
-  blue_toy_car:
-    category: toy
-    colour: blue
-    shape: box
-    size: [0.07, 0.03, 0.025]
-    mass: 0.05
-    friction: 0.8
-    rgba: [0.15, 0.40, 0.82, 1.0]
-  green_block:
-    category: toy
+    shape: mesh
+    asset: models/objects/strawberry
+    mass: 0.025
+    friction: 0.9
+  plum:
+    category: food
+    colour: purple
+    shape: mesh
+    asset: models/objects/plum
+    mass: 0.040
+    friction: 0.9
+  peach:
+    category: food
+    colour: orange
+    shape: mesh
+    asset: models/objects/peach
+    mass: 0.050
+    friction: 0.9
+  pear:
+    category: food
     colour: green
-    shape: box
-    size: [0.03, 0.03, 0.03]
-    mass: 0.02
+    shape: mesh
+    asset: models/objects/pear
+    mass: 0.050
     friction: 0.9
-    rgba: [0.20, 0.70, 0.30, 1.0]
-  yellow_block:
-    category: toy
-    colour: yellow
-    shape: box
-    size: [0.03, 0.03, 0.03]
-    mass: 0.02
+  marker:
+    category: tool
+    colour: black
+    shape: mesh
+    asset: models/objects/marker
+    mass: 0.020
     friction: 0.9
-    rgba: [0.95, 0.82, 0.18, 1.0]
-  white_die:
-    category: toy
-    colour: white
-    shape: box
-    size: [0.02, 0.02, 0.02]
-    mass: 0.005
+  padlock:
+    category: tool
+    colour: brass
+    shape: mesh
+    asset: models/objects/padlock
+    mass: 0.060
     friction: 0.9
-    rgba: [0.96, 0.96, 0.96, 1.0]
-  red_ball:
-    category: toy
+  clamp:
+    category: tool
+    colour: black
+    shape: mesh
+    asset: models/objects/clamp
+    mass: 0.040
+    friction: 0.9
+  foam_brick:
+    category: tool
     colour: red
-    shape: sphere
-    size: [0.02]                     # [radius] in metres
-    mass: 0.02
-    friction: 0.9
-    rgba: [0.88, 0.18, 0.18, 1.0]
+    shape: mesh
+    asset: models/objects/foam_brick
+    mass: 0.028
+    friction: 1.0
+  sponge:
+    category: tool
+    colour: yellow
+    shape: mesh
+    asset: models/objects/sponge
+    mass: 0.018
+    friction: 1.0
 
 containers:
   box:

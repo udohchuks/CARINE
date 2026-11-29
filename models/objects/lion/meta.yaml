@@ -1,0 +1,75 @@
+source_repo: kevinzakka/mujoco_scanned_objects
+source_commit: 6ff8d275cebfd5b47e49685e3cfbe64b20e49a3c
+source_model: Schleich_Lion_Action_Figure
+size:
+- 0.113394
+- 0.040557
+- 0.068823
+rest_height: 0.034411
+visual_mesh: model.obj
+texture: texture.png
+collision_meshes:
+- file: model_collision_0.obj
+  volume: 5.411265e-06
+- file: model_collision_1.obj
+  volume: 2.224679e-06
+- file: model_collision_2.obj
+  volume: 1.869628e-06
+- file: model_collision_3.obj
+  volume: 1.808684e-06
+- file: model_collision_4.obj
+  volume: 1.902043e-06
+- file: model_collision_5.obj
+  volume: 1.2334626e-05
+- file: model_collision_6.obj
+  volume: 5.309869e-06
+- file: model_collision_7.obj
+  volume: 7.63304e-07
+- file: model_collision_8.obj
+  volume: 1.149003e-06
+- file: model_collision_9.obj
+  volume: 3.686169e-06
+- file: model_collision_10.obj
+  volume: 1.547174e-06
+- file: model_collision_11.obj
+  volume: 4.39978e-07
+- file: model_collision_12.obj
+  volume: 1.088659e-06
+- file: model_collision_13.obj
+  volume: 1.097341e-06
+- file: model_collision_14.obj
+  volume: 1.843765e-06
+- file: model_collision_15.obj
+  volume: 3.661576e-06
+- file: model_collision_16.obj
+  volume: 1.259935e-06
+- file: model_collision_17.obj
+  volume: 3.63569e-06
+- file: model_collision_18.obj
+  volume: 1.91489e-06
+- file: model_collision_19.obj
+  volume: 2.849075e-06
+- file: model_collision_20.obj
+  volume: 1.457198e-06
+- file: model_collision_21.obj
+  volume: 9.12366e-07
+- file: model_collision_22.obj
+  volume: 4.197153e-06
+- file: model_collision_23.obj
+  volume: 5.204135e-06
+- file: model_collision_24.obj
+  volume: 5.73327e-07
+- file: model_collision_25.obj
+  volume: 1.7243e-06
+- file: model_collision_26.obj
+  volume: 3.221242e-06
+- file: model_collision_27.obj
+  volume: 6.62482e-07
+- file: model_collision_28.obj
+  volume: 4.51642e-07
+- file: model_collision_29.obj
+  volume: 7.52366e-07
+- file: model_collision_30.obj
+  volume: 4.61567e-07
+- file: model_collision_31.obj
+  volume: 4.023608e-06

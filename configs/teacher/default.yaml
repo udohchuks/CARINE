@@ -1,0 +1,73 @@
+ik:
+  max_pos_err_m: 0.003                 # max tool-point position error (m) for IK success
+  max_tilt_deg: 20.0                   # max tilt (deg) from straight down for IK success
+  orientation_cost: [0.5, 0.05, 0.05]  # [rx (jaw yaw), ry (tilt), rz (tilt)] in gripperframe
+  max_iters: 120                       # max mink differential-IK iterations per solve
+  dt: 0.05                             # integration step size inside mink IK
+  damping: 0.001                       # Levenberg-Marquardt damping for mink QP
+  posture_cost: 0.001                  # weak regularization toward seed joint posture
+  max_self_collision_m: 0.0015         # max robot self-collision depth (m) allowed for IK success
+  air_pos_err_m: 0.012                 # max position error (m) accepted on high lift/transfer/retreat poses
+  air_tilt_slack_deg: 5.0              # extra tilt (deg) accepted on high lift/transfer/retreat poses
+  grasp_air_pos_err_m: 0.008           # max position error (m) accepted when avoiding obstacles at grasp
+  tall_approach_tilt_deg: 32.0         # relaxed tilt cap (deg) when approaching tall close-in objects
+  tall_approach_tilt_cost: 0.005       # reduced ry/rz tilt weight for tall-object approach/transfer fallback
+  lower_max_joint_delta_rad: 0.6       # skip lower move if joint norm delta exceeds this (rad)
+
+motion:
+  max_speed_deg_s: 100.0               # peak joint speed limit (deg/s) for minimum-jerk moves
+  min_duration_s: 0.35                 # minimum duration (s) for any trajectory segment
+  carry_height_m: 0.09                 # nominal gripperframe height above table during carry/retreat
+  fallback_carry_height_m: 0.06        # lower carry height (m) for close-in lift away from containers
+  min_grasp_height_m: 0.0085           # lowest gripperframe height (m) above table so jaws clear table
+  max_grasp_height_m: 0.030            # grasp height cap (m) above table so tall items are gripped low
+  approach_clearance_m: 0.025          # clearance (m) above object top for primary approach
+  approach_fallback_clearance_m: 0.015 # clearance (m) above object top for fallback approach
+  transfer_clearance_m: 0.015          # clearance (m) above container rim + held bottom for transfer
+  transfer_min_clearance_m: 0.012      # minimum clearance (m) above container rim + held bottom
+  place_clearance_m: 0.015             # clearance (m) above container rim when lowering cannot go inside
+  lower_item_clearance_m: 0.015        # clearance (m) above floor/packed items when lowering inside bin
+  min_lower_height_m: 0.020            # minimum gripperframe height (m) above table during container lower
+  retreat_height_m: 0.105              # gripperframe height (m) above table after releasing inside bin
+  tall_object_half_height_m: 0.025     # half-height threshold (m) to pick tall upright items first
+  gripper_open_margin_m: 0.022         # extra jaw opening (m) beyond object width for grasp approach
+  gripper_release_margin_m: 0.016      # tighter extra opening (m) for release/retreat inside containers
+  gripper_min_open_cmd: 16.0           # minimum LeRobot gripper open command (0-100)
+  gripper_close_cmd: 0.0               # LeRobot gripper command when closing onto an object
+  gripper_open_cmd: 80.0               # default wide LeRobot gripper open command
+  close_wait_s: 0.7                    # dwell duration (s) while gripper servo builds clamping force
+  release_wait_s: 0.4                  # dwell duration (s) while gripper opens to release object
+
+gripper:
+  jaw_min_m: 0.004                     # effective jaw opening (m) at gripper command 0
+  jaw_max_m: 0.128                     # effective jaw opening (m) at gripper command 100
+  fixed_jaw_offset_m: 0.019            # fixed jaw face offset (m) behind gripperframe along local -Z
+  jaw_pad_z_offset_m: 0.002            # flat gripper pad center offset (m) relative to gripperframe
+  fixed_jaw_clearance_m: 0.006         # target clearance (m) from object to fixed jaw when open
+
+placement:
+  # 2x3 slot offsets [x, y] (m) inside the 14 x 12 cm container inner cavity
+  container_slots:
+    - [-0.016, -0.012]
+    - [0.016, -0.012]
+    - [-0.016, 0.012]
+    - [0.016, 0.012]
+    - [0.0, 0.0]
+    - [0.0, -0.012]
+  long_object_length_m: 0.10           # horizontal cylinders >= this length align on container diagonal
+  alt_box_max_width_m: 0.055           # boxes with long side <= this can try a 90-deg rotated grasp
+  in_gripper_min_lift_m: 0.02          # minimum height gain (m) above resting z to confirm lift
+  in_gripper_max_dist_m: 0.08          # max distance (m) from gripperframe to confirm object in jaws
+
+collision:
+  env_pen_tol_m: 0.001                 # max obstacle/self penetration (m) allowed for grasp/transit checks
+  fast_accept_pen_m: 0.0002            # penetration threshold (m) below which a candidate needs no extra seed
+  lower_pen_tol_m: 0.0005              # max penetration (m) allowed when lowering inside a container
+  transit_samples: 5                   # trajectory samples checked for obstacle collision on approach/transfer
+  transit_min_delta_rad: 0.25          # skip high transit waypoint if joint delta norm (rad) is below this
+
+retries:
+  max_retries_per_object: 2            # max retry attempts per object before skipping it
+  replan_move_threshold_m: 0.01        # configured object-shift threshold (m)
+  pre_descend_move_limit_m: 0.025      # abort descend if object moved further than this (m) after approach
+  escaped_jaws_limit_m: 0.045          # abort lift if object XY drifted further than this (m) from gripper

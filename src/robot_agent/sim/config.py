@@ -69,6 +69,10 @@ class PhysicsConfig:
     """Physics stepping settings."""
 
     substeps: int
+    cone: str | None = None
+    impratio: float | None = None
+    noslip_iterations: int | None = None
+    iterations: int | None = None
 
 
 @dataclass(frozen=True)
@@ -221,8 +225,25 @@ def load_scene_config(path: str | Path | None = None) -> SceneConfig:
         raise ValueError("Section 'cameras' must be a non-empty mapping")
     cameras = {str(name): _parse_camera(str(name), cfg) for name, cfg in cams_raw.items()}
 
-    phys_raw = _check_keys(root["physics"], required={"substeps"}, section="physics")
-    physics = PhysicsConfig(substeps=int(phys_raw["substeps"]))
+    phys_raw = _check_keys(
+        root["physics"],
+        required={"substeps"},
+        optional={"cone", "impratio", "noslip_iterations", "iterations"},
+        section="physics",
+    )
+    cone_val = phys_raw.get("cone")
+    if cone_val is not None and str(cone_val) not in {"pyramidal", "elliptic"}:
+        raise ValueError(f"Field 'physics.cone' must be 'pyramidal' or 'elliptic', got {cone_val!r}")
+    impratio_val = phys_raw.get("impratio")
+    noslip_val = phys_raw.get("noslip_iterations")
+    iters_val = phys_raw.get("iterations")
+    physics = PhysicsConfig(
+        substeps=int(phys_raw["substeps"]),
+        cone=None if cone_val is None else str(cone_val),
+        impratio=None if impratio_val is None else float(impratio_val),
+        noslip_iterations=None if noslip_val is None else int(noslip_val),
+        iterations=None if iters_val is None else int(iters_val),
+    )
 
     ctrl_raw = _check_keys(root["control"], required={"rate_hz"}, section="control")
     control = ControlConfig(rate_hz=float(ctrl_raw["rate_hz"]))

@@ -1,0 +1,75 @@
+source_repo: kevinzakka/mujoco_scanned_objects
+source_commit: 6ff8d275cebfd5b47e49685e3cfbe64b20e49a3c
+source_model: Android_Figure_Orange
+size:
+- 0.064647
+- 0.045655
+- 0.079948
+rest_height: 0.039974
+visual_mesh: model.obj
+texture: texture.png
+collision_meshes:
+- file: model_collision_0.obj
+  volume: 2.235307e-06
+- file: model_collision_1.obj
+  volume: 4.264889e-06
+- file: model_collision_2.obj
+  volume: 3.340093e-06
+- file: model_collision_3.obj
+  volume: 1.0118323e-05
+- file: model_collision_4.obj
+  volume: 2.560427e-06
+- file: model_collision_5.obj
+  volume: 9.466381e-06
+- file: model_collision_6.obj
+  volume: 8.471999e-06
+- file: model_collision_7.obj
+  volume: 6.737166e-06
+- file: model_collision_8.obj
+  volume: 6.351152e-06
+- file: model_collision_9.obj
+  volume: 2.465269e-06
+- file: model_collision_10.obj
+  volume: 1.772475e-06
+- file: model_collision_11.obj
+  volume: 1.055498e-06
+- file: model_collision_12.obj
+  volume: 4.778362e-06
+- file: model_collision_13.obj
+  volume: 6.52795e-07
+- file: model_collision_14.obj
+  volume: 1.480419e-06
+- file: model_collision_15.obj
+  volume: 2.253725e-06
+- file: model_collision_16.obj
+  volume: 4.560684e-06
+- file: model_collision_17.obj
+  volume: 2.10116e-06
+- file: model_collision_18.obj
+  volume: 1.059991e-06
+- file: model_collision_19.obj
+  volume: 6.832663e-06
+- file: model_collision_20.obj
+  volume: 4.02283e-07
+- file: model_collision_21.obj
+  volume: 3.28553e-07
+- file: model_collision_22.obj
+  volume: 2.74582e-07
+- file: model_collision_23.obj
+  volume: 5.07772e-07
+- file: model_collision_24.obj
+  volume: 4.253218e-06
+- file: model_collision_25.obj
+  volume: 2.872269e-06
+- file: model_collision_26.obj
+  volume: 8.408e-09
+- file: model_collision_27.obj
+  volume: 9.389379e-06
+- file: model_collision_28.obj
+  volume: 7.083466e-06
+- file: model_collision_29.obj
+  volume: 3.779557e-06
+- file: model_collision_30.obj
+  volume: 1.528217e-06
+- file: model_collision_31.obj
+  volume: 4.487229e-06

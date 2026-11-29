@@ -1,0 +1,39 @@
+source_repo: kevinzakka/mujoco_scanned_objects
+source_commit: 6ff8d275cebfd5b47e49685e3cfbe64b20e49a3c
+source_model: CITY_TAXI_POLICE_CAR
+size:
+- 0.059153
+- 0.033014
+- 0.023782
+rest_height: 0.011891
+visual_mesh: model.obj
+texture: texture.png
+collision_meshes:
+- file: model_collision_1.obj
+  volume: 3.843055e-06
+- file: model_collision_2.obj
+  volume: 2.560615e-06
+- file: model_collision_3.obj
+  volume: 3.900588e-06
+- file: model_collision_5.obj
+  volume: 1.971807e-06
+- file: model_collision_6.obj
+  volume: 1.738867e-06
+- file: model_collision_7.obj
+  volume: 1.532289e-06
+- file: model_collision_9.obj
+  volume: 2.416094e-06
+- file: model_collision_10.obj
+  volume: 4.595728e-06
+- file: model_collision_15.obj
+  volume: 3.88734e-07
+- file: model_collision_16.obj
+  volume: 1.532508e-06
+- file: model_collision_21.obj
+  volume: 1.05791e-07
+- file: model_collision_26.obj
+  volume: 5.29629e-07
+- file: model_collision_29.obj
+  volume: 2.4476e-08
+- file: model_collision_31.obj
+  volume: 2.92467e-07

@@ -1,0 +1,12 @@
+source_repo: ll4ma-lab/ycb-fixed-meshes (google_16k)
+source_model: 050_medium_clamp
+size:
+- 0.048909
+- 0.042231
+- 0.014331
+rest_height: 0.007165
+visual_mesh: model.obj
+texture: texture.png
+collision_meshes:
+- file: model_collision_0.obj
+  volume: 3.724917e-06

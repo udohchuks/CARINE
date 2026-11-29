@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import argparse
+from dataclasses import replace
 from pathlib import Path
 
 from PIL import Image
 
 from robot_agent.sim.config import load_scene_config, repo_root
 from robot_agent.sim.follower import SimFollower
+from robot_agent.sim.scene import SUPPORTED_BACKGROUNDS
+from robot_agent.tools.view_scene import build_custom_items
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -20,6 +23,28 @@ def main(argv: list[str] | None = None) -> None:
         help="Scene YAML config (default: configs/scene/default.yaml in the repository).",
     )
     parser.add_argument(
+        "--catalog",
+        default=None,
+        help="Object catalog YAML (default: configs/objects/catalog.yaml).",
+    )
+    parser.add_argument(
+        "--objects",
+        default=None,
+        help="Optional comma-separated catalog objects/containers to place on the table.",
+    )
+    parser.add_argument(
+        "--background",
+        choices=SUPPORTED_BACKGROUNDS,
+        default=None,
+        help="Override scene background kind (lab_room, studio, generic_grey).",
+    )
+    parser.add_argument(
+        "--seed",
+        type=int,
+        default=0,
+        help="Layout RNG seed when --objects is used (default: 0).",
+    )
+    parser.add_argument(
         "--out",
         default=None,
         help="Directory for scene.png and wrist.png (default: outputs/cameras in the repository).",
@@ -27,7 +52,16 @@ def main(argv: list[str] | None = None) -> None:
     args = parser.parse_args(argv)
 
     cfg = load_scene_config(args.config)
-    follower = SimFollower(cfg)
+    if args.background is not None:
+        cfg = replace(cfg, background=replace(cfg.background, kind=args.background))
+
+    items = None
+    catalog = None
+    if args.objects:
+        requested = [p.strip() for p in args.objects.split(",") if p.strip()]
+        items, catalog = build_custom_items(requested, catalog_path=args.catalog, seed=args.seed)
+
+    follower = SimFollower(cfg, items=items, catalog=catalog)
     try:
         follower.reset()
         for _ in range(30):

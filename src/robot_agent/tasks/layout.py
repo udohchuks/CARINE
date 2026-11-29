@@ -72,7 +72,7 @@ def place_objects(
     r_min_sq = region.r_min * region.r_min
     r_max_sq = region.r_max * region.r_max
 
-    for _restart in range(30):
+    for _restart in range(100):
         placed_all: list[PlacedItem] = list(existing)
         by_name: dict[str, PlacedItem] = {}
         ok = True
@@ -97,4 +97,4 @@ def place_objects(
         if ok:
             return [by_name[name] for name in names]
 
-    raise RuntimeError(f"Failed to place {len(names)} objects without overlap after 30 restarts")
+    raise RuntimeError(f"Failed to place {len(names)} objects without overlap after 100 restarts")

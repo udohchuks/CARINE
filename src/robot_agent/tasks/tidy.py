@@ -143,7 +143,13 @@ def generate(
     containers = place_containers(cfg.container_slots, rng)
     objects = place_objects(chosen, cat, rng, existing=containers)
 
-    instruction = "Tidy the table: stationery in the left bin, toys in the right bin."
+    bin_labels = {"bin_left": "left bin", "bin_right": "right bin"}
+    uncountable = {"stationery", "food"}
+    parts = []
+    for cat_name, bin_name in cfg.categories.items():
+        plural = cat_name if cat_name in uncountable else f"{cat_name}s"
+        parts.append(f"{plural} in the {bin_labels.get(bin_name, bin_name)}")
+    instruction = f"Tidy the table: {', '.join(parts)}."
     time_limit_s = cfg.time_limit_base + cfg.time_limit_per_item * len(chosen)
 
     return Episode(
