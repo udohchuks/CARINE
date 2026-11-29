@@ -1,13 +1,19 @@
-"""DeepSeek (System 2) API orchestrator paired with a System 1 VLA leader."""
+"""DeepSeek (System 2) multimodal API orchestrator paired with a System 1 VLA leader."""
 
 from __future__ import annotations
 
+import base64
+import io
 import json
 import os
+import urllib.error
 import urllib.request
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
+
+import numpy as np
+from PIL import Image
 
 from robot_agent.sim.units import JOINT_NAMES
 
@@ -15,12 +21,15 @@ DEFAULT_DEEPSEEK_BASE_URL = "https://api.deepseek.com"
 DEFAULT_DEEPSEEK_MODEL = "deepseek-chat"
 
 _SYSTEM_PROMPT = (
-    "You are System 2, the high-level robotic task orchestrator for a 6-DOF SO-101 tabletop arm. "
-    "Given the user's task instruction, elapsed time, joint summary, and previous subtasks, output "
-    "ONE concise, concrete low-level instruction for the System 1 VLA policy to execute next "
+    "You are System 2, the visual task orchestrator for a 6-DOF SO-101 tabletop robot arm. "
+    "You receive the live overhead scene camera image, the wrist camera image, the overall task "
+    "instruction, elapsed time, current joint positions, and previous subtasks. "
+    "Inspect the images carefully to see what is on the table, what is already in the container, "
+    "and what the gripper is near. Output ONE concise, concrete low-level instruction for the "
+    "System 1 VLA policy to execute next "
     "(for example: 'Pick up the strawberry and place it into the brown box.'). "
     "Respond with strict JSON only: "
-    '{"subtask": "<short imperative instruction>", "done": false, "reason": "<brief reason>"}'
+    '{"subtask": "<short imperative instruction>", "done": false, "reason": "<brief visual reason>"}'
 )
 
 
@@ -33,8 +42,30 @@ class DeepSeekPlan:
     reason: str
 
 
+def encode_camera_jpeg_data_url(image: np.ndarray, *, quality: int = 85) -> str:
+    """Encode an HxWx3 uint8 RGB array as a compact base64 JPEG data URL."""
+    buf = io.BytesIO()
+    Image.fromarray(np.asarray(image, dtype=np.uint8)).save(buf, format="JPEG", quality=quality)
+    b64 = base64.b64encode(buf.getvalue()).decode("ascii")
+    return f"data:image/jpeg;base64,{b64}"
+
+
+def extract_camera_images(obs: dict[str, Any]) -> dict[str, np.ndarray]:
+    """Return all RGB camera frames present in ``obs`` (preserving scene/wrist order)."""
+    preferred = ("scene", "wrist")
+    out: dict[str, np.ndarray] = {}
+    for name in preferred:
+        val = obs.get(name)
+        if isinstance(val, np.ndarray) and val.ndim == 3:
+            out[name] = val
+    for key, val in obs.items():
+        if key not in out and isinstance(val, np.ndarray) and val.ndim == 3:
+            out[key] = val
+    return out
+
+
 class DeepSeekPlanner:
-    """Thin stdlib client for DeepSeek's OpenAI-compatible chat completions API."""
+    """Thin stdlib multimodal client for DeepSeek's OpenAI-compatible chat completions API."""
 
     def __init__(
         self,
@@ -42,7 +73,9 @@ class DeepSeekPlanner:
         api_key: str | None = None,
         base_url: str | None = None,
         model: str | None = None,
-        timeout_s: float = 20.0,
+        timeout_s: float = 25.0,
+        include_images: bool = True,
+        jpeg_quality: int = 85,
         transport: Callable[[str, dict[str, str], dict[str, Any]], dict[str, Any]] | None = None,
     ) -> None:
         self._api_key = api_key if api_key is not None else os.environ.get("DEEPSEEK_API_KEY", "")
@@ -57,6 +90,8 @@ class DeepSeekPlanner:
             else os.environ.get("DEEPSEEK_MODEL", DEFAULT_DEEPSEEK_MODEL)
         )
         self._timeout_s = float(timeout_s)
+        self._include_images = bool(include_images)
+        self._jpeg_quality = int(jpeg_quality)
         self._transport = transport
 
         if not self._api_key and self._transport is None:
@@ -78,6 +113,27 @@ class DeepSeekPlanner:
         with urllib.request.urlopen(req, timeout=self._timeout_s) as resp:
             return json.loads(resp.read().decode("utf-8"))
 
+    def _build_user_content(
+        self,
+        *,
+        user_text: str,
+        camera_images: dict[str, np.ndarray] | None,
+    ) -> str | list[dict[str, Any]]:
+        if not self._include_images or not camera_images:
+            return user_text
+        parts: list[dict[str, Any]] = [{"type": "text", "text": user_text}]
+        for cam_name, img in camera_images.items():
+            parts.append({"type": "text", "text": f"Camera view: {cam_name}"})
+            parts.append(
+                {
+                    "type": "image_url",
+                    "image_url": {
+                        "url": encode_camera_jpeg_data_url(img, quality=self._jpeg_quality)
+                    },
+                }
+            )
+        return parts
+
     def next_subtask(
         self,
         *,
@@ -85,32 +141,43 @@ class DeepSeekPlanner:
         elapsed_s: float,
         joint_summary: str,
         history: list[str],
+        camera_images: dict[str, np.ndarray] | None = None,
     ) -> DeepSeekPlan:
-        """Ask DeepSeek for the next low-level subtask instruction."""
+        """Ask DeepSeek (with live camera images + joints) for the next low-level subtask."""
         history_text = ", ".join(history[-6:]) if history else "none yet"
-        user_msg = (
+        user_text = (
             f"Overall task: {task_instruction}\n"
             f"Elapsed time: {elapsed_s:.1f}s\n"
             f"Current joints (LeRobot units): {joint_summary}\n"
             f"Previous subtasks issued: {history_text}\n"
-            "Return the next single-step subtask JSON."
+            "Inspect the camera views and return the next single-step subtask JSON."
         )
         url = f"{self._base_url}/v1/chat/completions"
         headers = {
             "Authorization": f"Bearer {self._api_key}",
             "Content-Type": "application/json",
         }
+        user_content = self._build_user_content(user_text=user_text, camera_images=camera_images)
         payload: dict[str, Any] = {
             "model": self._model,
             "messages": [
                 {"role": "system", "content": _SYSTEM_PROMPT},
-                {"role": "user", "content": user_msg},
+                {"role": "user", "content": user_content},
             ],
             "temperature": 0.2,
             "max_tokens": 160,
             "response_format": {"type": "json_object"},
         }
-        resp = self._post_json(url, headers, payload)
+        try:
+            resp = self._post_json(url, headers, payload)
+        except urllib.error.HTTPError as exc:
+            # If the configured endpoint/model is text-only and rejects image_url with HTTP 400,
+            # fall back once to text-only so the rollout can still run instead of crashing.
+            if exc.code == 400 and isinstance(user_content, list):
+                payload["messages"][1]["content"] = user_text
+                resp = self._post_json(url, headers, payload)
+            else:
+                raise
         content = resp["choices"][0]["message"]["content"]
         return _parse_plan(content, fallback=task_instruction)
 
@@ -131,11 +198,12 @@ def _parse_plan(raw_content: str, fallback: str) -> DeepSeekPlan:
 
 
 class DeepSeekSmolVLALeader:
-    """Hierarchical System 2 (DeepSeek API) + System 1 (SmolVLA) leader.
+    """Hierarchical System 2 (multimodal DeepSeek API) + System 1 (SmolVLA) leader.
 
-    Calls DeepSeek on a slow cadence (default every 6 s) to keep API cost and
-    latency negligible, while SmolVLA runs continuously at 30 Hz on the GPU.
-    Never accesses privileged object poses.
+    Sends live ``scene`` and ``wrist`` camera images + joint positions from
+    ``obs_provider`` to DeepSeek on a slow cadence (default every 6 s), while
+    SmolVLA runs continuously at 30 Hz on the GPU. Never accesses privileged
+    object poses.
     """
 
     def __init__(
@@ -168,15 +236,17 @@ class DeepSeekSmolVLALeader:
         return ", ".join(parts)
 
     def get_action(self, t: float) -> dict[str, float]:
-        """Periodically replan with DeepSeek, then step SmolVLA for the 30 Hz action."""
+        """Periodically replan with visual DeepSeek, then step SmolVLA for the 30 Hz action."""
         if t >= self._next_plan_t:
             obs = self._obs_provider()
+            cameras = extract_camera_images(obs)
             try:
                 plan = self._planner.next_subtask(
                     task_instruction=self._task_instruction,
                     elapsed_s=t,
                     joint_summary=self._joint_summary(obs),
                     history=self._history,
+                    camera_images=cameras,
                 )
                 self._history.append(plan.subtask)
                 self._vla.set_instruction(plan.subtask, t=t)

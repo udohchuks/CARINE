@@ -152,6 +152,15 @@ def test_deepseek_smolvla_orchestrator_replans_on_cadence() -> None:
     assert len(calls) == 1
     assert vla_leader.instruction == "Pick up the strawberry and place it in the box."
 
+    # Verify DeepSeek received both scene and wrist camera images as base64 JPEG data URLs.
+    user_content = calls[0]["payload"]["messages"][1]["content"]
+    assert isinstance(user_content, list)
+    image_parts = [p for p in user_content if p.get("type") == "image_url"]
+    assert len(image_parts) == 2
+    assert all(
+        p["image_url"]["url"].startswith("data:image/jpeg;base64,") for p in image_parts
+    )
+
     orch.get_action(5.0)
     assert len(calls) == 2
     assert vla_leader.instruction == "Pick up the sponge and place it in the box."
