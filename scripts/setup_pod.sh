@@ -46,11 +46,11 @@ cd "$REPO_DIR"
 git config --global --add safe.directory "$REPO_DIR"
 git pull --ff-only
 
-echo "[4/6] Syncing Python environment (sim, dev, viz, vla extras)..."
+echo "[4/6] Syncing Python environment (sim, dev, viz, vla extras; --no-cache to save ~3.4 GB)..."
 if [ "${NO_VLA:-0}" = "1" ]; then
-    uv sync --extra sim --extra dev --extra viz
+    uv sync --no-cache --extra sim --extra dev --extra viz
 else
-    uv sync --extra sim --extra dev --extra viz --extra vla
+    uv sync --no-cache --extra sim --extra dev --extra viz --extra vla
 fi
 
 echo "[5/6] Running GPU render and PyTorch CUDA checks..."
