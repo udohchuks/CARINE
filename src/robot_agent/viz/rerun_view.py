@@ -50,7 +50,7 @@ class RerunStream:
             if save_path is not None:
                 # Tee into both the gRPC server sink and a local .rrd file without dropping either.
                 server_sink = rr.GrpcServerSink(
-                    grpc_port=grpc_port,
+                    port=grpc_port,
                     server_memory_limit=memory_limit,
                     cors_allow_origin=cors_origins,
                 )
@@ -124,5 +124,5 @@ class RerunStream:
 
     def close(self) -> None:
         """Flush buffered messages and close the Rerun recording cleanly."""
-        self._rec.flush(blocking=True)
+        self._rec.flush()
         self._rr.disconnect(recording=self._rec)

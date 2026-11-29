@@ -83,3 +83,31 @@ def test_run_task_saves_rrd_when_requested(tmp_path: Path) -> None:
     assert rc == 1
     assert rrd_path.is_file()
     assert rrd_path.stat().st_size > 0
+
+
+def test_rerun_stream_serve_web_and_save_simultaneously(tmp_path: Path) -> None:
+    if not rerun_available():
+        pytest.skip("rerun-sdk (viz extra) not installed in this environment")
+
+    rrd_path = tmp_path / "both.rrd"
+    stream = RerunStream(
+        app_id="test_simultaneous",
+        serve_web=True,
+        web_port=19090,
+        grpc_port=19876,
+        save_path=rrd_path,
+    )
+    try:
+        assert stream.web_url is not None and "19090" in stream.web_url
+        stream.log_step(
+            t=0.0,
+            obs={"shoulder_pan.pos": 1.0},
+            action={"shoulder_pan.pos": 1.5},
+            score_text="t=0.0s",
+            phase_text="test",
+            instruction="test instruction",
+        )
+    finally:
+        stream.close()
+    assert rrd_path.is_file()
+    assert rrd_path.stat().st_size > 0

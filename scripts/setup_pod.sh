@@ -6,6 +6,8 @@ REPO_DIR="${REPO_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
 
 export UV_CACHE_DIR="/workspace/.cache/uv"
 export UV_PYTHON_INSTALL_DIR="/workspace/.local/python"
+export HF_HOME="/workspace/.cache/huggingface"
+export PYTORCH_CUDA_ALLOC_CONF="expandable_segments:True"
 export PATH="$HOME/.local/bin:$PATH"
 
 echo "[1/6] Checking system packages (git, curl, EGL, OpenGL, OSMesa)..."
@@ -26,7 +28,7 @@ if command -v apt-get >/dev/null 2>&1; then
 fi
 
 echo "[2/6] Checking uv and persistent /workspace caches..."
-mkdir -p "$UV_CACHE_DIR" "$UV_PYTHON_INSTALL_DIR"
+mkdir -p "$UV_CACHE_DIR" "$UV_PYTHON_INSTALL_DIR" "$HF_HOME"
 if ! command -v uv >/dev/null 2>&1; then
     curl -LsSf https://astral.sh/uv/install.sh | sh
     export PATH="$HOME/.local/bin:$PATH"
@@ -44,16 +46,22 @@ cd "$REPO_DIR"
 git config --global --add safe.directory "$REPO_DIR"
 git pull --ff-only
 
-echo "[4/6] Syncing Python environment (sim, dev, viz extras)..."
-uv sync --extra sim --extra dev --extra viz
+echo "[4/6] Syncing Python environment (sim, dev, viz, vla extras)..."
+if [ "${NO_VLA:-0}" = "1" ]; then
+    uv sync --extra sim --extra dev --extra viz
+else
+    uv sync --extra sim --extra dev --extra viz --extra vla
+fi
 
 echo "[5/6] Running GPU render check (auto: EGL with OSMesa fallback)..."
 uv run check-render --gl auto
 
-echo "[6/6] Configuring headless GPU rendering (MUJOCO_GL=egl)..."
+echo "[6/6] Configuring headless GPU rendering and persistent caches..."
 export MUJOCO_GL=egl
 echo "  To keep these settings in new shells, add to ~/.bashrc:"
 echo "    export MUJOCO_GL=egl"
 echo "    export UV_CACHE_DIR=/workspace/.cache/uv"
 echo "    export UV_PYTHON_INSTALL_DIR=/workspace/.local/python"
+echo "    export HF_HOME=/workspace/.cache/huggingface"
+echo "    export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True"
 echo "Pod setup complete."

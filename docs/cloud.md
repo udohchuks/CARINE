@@ -122,24 +122,60 @@ uv run rerun order_kitting_seed3.rrd
 
 ---
 
-## 7. Next: attach SmolVLA on the pod
+## 7. Run pretrained SmolVLA and DeepSeek live (zero-shot)
 
-When you are ready to fine-tune and evaluate **SmolVLA** (instead of larger VLAs like π0.5):
+`setup_pod.sh` installs the `vla` extra (`lerobot[smolvla]`) and caches Hugging Face weights on `/workspace/.cache/huggingface` so `lerobot/smolvla_base` (~1.2 GB VRAM in `bf16`) downloads only once.
 
-1. Install LeRobot with SmolVLA support on the pod (`lerobot[smolvla]`).
-2. Record teacher demonstrations on development seeds (`0–999`), keeping `10000+` held out for evaluation.
-3. Fine-tune with `lerobot-train --policy.type=smolvla` on a single 16–24 GB GPU.
-4. Plug the trained SmolVLA checkpoint into `run-task` through the same leader interface and watch live rollouts in Rerun.
+**SmolVLA alone (zero-shot):**
+
+```bash
+uv run run-task --task order_kitting --seed 3 --leader smolvla --rerun
+```
+
+**DeepSeek API (System 2) + SmolVLA (System 1):**
+
+Set your DeepSeek API key in the pod shell (never commit it to git):
+
+```bash
+export DEEPSEEK_API_KEY="sk-..."
+uv run run-task --task order_kitting --seed 3 --leader deepseek_smolvla --rerun
+```
+
+Open the printed Rerun link in Chrome to watch DeepSeek's subtask plan (`status/phase`) and SmolVLA's 30 Hz arm control live.
+
+## 8. Fine-tune SmolVLA (memory & compute optimized)
+
+When you are ready to fine-tune SmolVLA on teacher demonstrations on a single 16–24 GB GPU, use the `lerobot 0.7.0` flags matching `configs/vla/smolvla.yaml`:
+
+```bash
+export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
+uv run lerobot-train \
+  --policy.path=lerobot/smolvla_base \
+  --policy.push_to_hub=false \
+  --policy.freeze_vision_encoder=true \
+  --policy.train_expert_only=true \
+  --accelerator.mixed_precision=bf16 \
+  --batch_size=16 \
+  --steps=20000 \
+  --dataset.repo_id=<your-dataset-id>
+```
+
+Then evaluate your trained checkpoint directly through `run-task`:
+
+```bash
+uv run run-task --task order_kitting --seed 10000 --leader deepseek_smolvla \
+  --smolvla-model /workspace/checkpoints/smolvla_last --rerun
+```
 
 ---
 
-## 8. Stop the pod
+## 9. Stop the pod
 
 When finished, click **Stop** (not Terminate) in RunPod. Your `/workspace` volume keeps the repo, `uv` cache, and checkpoints for a small storage fee while GPU billing stops.
 
 ---
 
-## 9. Troubleshooting
+## 10. Troubleshooting
 
 - **EGL error (`Unable to initialize EGL` or `libEGL` missing):**
   - Confirm `NVIDIA_DRIVER_CAPABILITIES=all` is set in the pod environment variables (restart the pod if you just added it).

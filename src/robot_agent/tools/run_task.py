@@ -64,9 +64,45 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--leader",
-        choices=("hold", "teacher"),
+        choices=("hold", "teacher", "smolvla", "deepseek_smolvla"),
         default="teacher",
-        help="Who drives the arm: 'teacher' solves the task; 'hold' keeps home pose (default: teacher).",
+        help=(
+            "Who drives the arm: 'teacher' (privileged IK), 'smolvla' (System 1 VLA), "
+            "'deepseek_smolvla' (DeepSeek System 2 + SmolVLA), or 'hold' (default: teacher)."
+        ),
+    )
+    parser.add_argument(
+        "--smolvla-config",
+        default=None,
+        help="Optional SmolVLA YAML config (default: configs/vla/smolvla.yaml).",
+    )
+    parser.add_argument(
+        "--smolvla-model",
+        default=None,
+        help="Override SmolVLA model ID or local checkpoint path (default: lerobot/smolvla_base).",
+    )
+    parser.add_argument(
+        "--device",
+        choices=("auto", "cuda", "cpu"),
+        default=None,
+        help="Override compute device for SmolVLA (default: from config / auto).",
+    )
+    parser.add_argument(
+        "--precision",
+        choices=("auto", "bf16", "fp16", "fp32"),
+        default=None,
+        help="Override autocast precision for SmolVLA (default: from config / auto).",
+    )
+    parser.add_argument(
+        "--deepseek-model",
+        default=None,
+        help="Override DeepSeek model name (default: DEEPSEEK_MODEL env or deepseek-chat).",
+    )
+    parser.add_argument(
+        "--replan-interval",
+        type=float,
+        default=6.0,
+        help="Seconds between DeepSeek System 2 replan calls (default: 6.0).",
     )
     parser.add_argument(
         "--disturbance",
@@ -109,7 +145,9 @@ def _build_parser() -> argparse.ArgumentParser:
 def run_episode_cli(argv: list[str] | None = None) -> int:
     """Execute one headless episode and return exit code 0 on SUCCESS, 1 otherwise."""
     args = _build_parser().parse_args(argv)
-    need_cameras = bool(args.rerun or args.save is not None)
+    uses_vla = args.leader in ("smolvla", "deepseek_smolvla")
+    need_rerun = bool(args.rerun or args.save is not None)
+    need_cameras = bool(need_rerun or uses_vla)
 
     if need_cameras:
         configure_gl(args.gl)
@@ -124,7 +162,7 @@ def run_episode_cli(argv: list[str] | None = None) -> int:
     from robot_agent.tools.view_task import _format_score, _load_episode, _setup_disturbance
 
     rerun_stream: Any = None
-    if need_cameras:
+    if need_rerun:
         from robot_agent.viz.rerun_view import RerunStream, rerun_available
 
         if not rerun_available():
@@ -155,27 +193,76 @@ def run_episode_cli(argv: list[str] | None = None) -> int:
     follower = SimFollower(scene_cfg, items=items, catalog=catalog, renderer_override=renderer_override)
     state = PrivilegedState(follower.model, follower.data)
 
-    last_phase = "hold"
-    teacher: PrivilegedTeacher | None = None
-    if args.leader == "teacher":
-        teacher_cfg = load_teacher_config()
-        ik = make_tool_ik(follower.model, teacher_cfg)
+    # Cache the rendered observation per tick so SmolVLA and Rerun never render twice.
+    tick_obs_cache: dict[str, Any] = {}
 
-        def _on_phase(t: float, obj: str, phase: str) -> None:
-            nonlocal last_phase
-            last_phase = f"{obj}: {phase}"
-            print(f"[t={t:5.1f}s] {last_phase}", flush=True)
+    def _get_tick_obs() -> dict[str, Any]:
+        if not tick_obs_cache:
+            tick_obs_cache.update(follower.get_observation())
+        return tick_obs_cache
 
-        teacher = PrivilegedTeacher(
-            scene_cfg,
-            episode,
-            catalog,
-            state,
-            ik,
-            teacher_cfg=teacher_cfg,
-            gripper_range=follower.gripper_range,
-            on_phase=_on_phase,
-        )
+    last_phase = args.leader
+
+    def _on_phase(t: float, obj: str, phase: str) -> None:
+        nonlocal last_phase
+        last_phase = f"{obj}: {phase}"
+        print(f"[t={t:5.1f}s] {last_phase}", flush=True)
+
+    leader: Any = None
+    try:
+        if args.leader == "teacher":
+            teacher_cfg = load_teacher_config()
+            ik = make_tool_ik(follower.model, teacher_cfg)
+            leader = PrivilegedTeacher(
+                scene_cfg,
+                episode,
+                catalog,
+                state,
+                ik,
+                teacher_cfg=teacher_cfg,
+                gripper_range=follower.gripper_range,
+                on_phase=_on_phase,
+            )
+        elif uses_vla:
+            from robot_agent.leaders.smolvla import SmolVLALeader, load_smolvla_config
+
+            vla_cfg = load_smolvla_config(args.smolvla_config)
+            if args.smolvla_model is not None:
+                vla_cfg = replace(vla_cfg, model_id=args.smolvla_model)
+            if args.device is not None:
+                vla_cfg = replace(vla_cfg, device=args.device)
+            if args.precision is not None:
+                vla_cfg = replace(vla_cfg, precision=args.precision)
+
+            vla = SmolVLALeader(
+                obs_provider=_get_tick_obs,
+                instruction=episode.instruction,
+                cfg=vla_cfg,
+                on_phase=_on_phase,
+            )
+            print(f"SmolVLA: {vla.runtime_info}", flush=True)
+            if args.leader == "deepseek_smolvla":
+                from robot_agent.leaders.deepseek import DeepSeekPlanner, DeepSeekSmolVLALeader
+
+                planner = DeepSeekPlanner(model=args.deepseek_model)
+                print(
+                    f"DeepSeek: {planner.model} (replan every {args.replan_interval:.1f}s)",
+                    flush=True,
+                )
+                leader = DeepSeekSmolVLALeader(
+                    planner=planner,
+                    vla=vla,
+                    obs_provider=_get_tick_obs,
+                    task_instruction=episode.instruction,
+                    replan_interval_s=args.replan_interval,
+                    on_phase=_on_phase,
+                )
+            else:
+                leader = vla
+    except RuntimeError as exc:
+        print(str(exc), file=sys.stderr)
+        follower.close()
+        return 1
 
     scorer: kitting.KittingScorer | tidy.TidyScorer
     if episode.task == "order_kitting":
@@ -185,7 +272,7 @@ def run_episode_cli(argv: list[str] | None = None) -> int:
         hold_s = tidy.load_tidy_config().hold_s
         scorer = tidy.TidyScorer(episode, catalog=catalog, hold_s=hold_s)
 
-    if need_cameras:
+    if need_rerun:
         from robot_agent.viz.rerun_view import RerunStream
 
         rerun_stream = RerunStream(
@@ -208,8 +295,9 @@ def run_episode_cli(argv: list[str] | None = None) -> int:
     try:
         start_wall = time.perf_counter()
         for tick in range(max_ticks):
+            tick_obs_cache.clear()
             sim_t = tick * dt
-            action = scene_cfg.home_pose if teacher is None else teacher.get_action(sim_t)
+            action = scene_cfg.home_pose if leader is None else leader.get_action(sim_t)
             follower.send_action(action)
             follower.step()
 
@@ -223,7 +311,7 @@ def run_episode_cli(argv: list[str] | None = None) -> int:
                 next_print_s += 1.0
 
             if rerun_stream is not None:
-                obs = follower.get_observation()
+                obs = _get_tick_obs()
                 rerun_stream.log_step(
                     t=sim_t,
                     obs=obs,
