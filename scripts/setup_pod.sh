@@ -53,15 +53,24 @@ else
     uv sync --extra sim --extra dev --extra viz --extra vla
 fi
 
-echo "[5/6] Running GPU render check (auto: EGL with OSMesa fallback)..."
+echo "[5/6] Running GPU render and PyTorch CUDA checks..."
 uv run check-render --gl auto
+if [ "${NO_VLA:-0}" != "1" ]; then
+    uv run python -c "import torch; ok = torch.cuda.is_available(); name = torch.cuda.get_device_name(0) if ok else 'none'; print(f'PyTorch {torch.__version__} | CUDA available: {ok} | GPU: {name}'); assert ok, 'CUDA not available for PyTorch'"
+fi
 
-echo "[6/6] Configuring headless GPU rendering and persistent caches..."
+echo "[6/6] Persisting headless GPU rendering and /workspace cache env vars..."
+ENV_FILE="/workspace/.env_robot_agent"
+cat > "$ENV_FILE" <<'EOF'
 export MUJOCO_GL=egl
-echo "  To keep these settings in new shells, add to ~/.bashrc:"
-echo "    export MUJOCO_GL=egl"
-echo "    export UV_CACHE_DIR=/workspace/.cache/uv"
-echo "    export UV_PYTHON_INSTALL_DIR=/workspace/.local/python"
-echo "    export HF_HOME=/workspace/.cache/huggingface"
-echo "    export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True"
-echo "Pod setup complete."
+export UV_CACHE_DIR=/workspace/.cache/uv
+export UV_PYTHON_INSTALL_DIR=/workspace/.local/python
+export HF_HOME=/workspace/.cache/huggingface
+export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
+export PATH="$HOME/.local/bin:$PATH"
+EOF
+if ! grep -Fq "$ENV_FILE" "$HOME/.bashrc" 2>/dev/null; then
+    echo "source $ENV_FILE" >> "$HOME/.bashrc"
+fi
+df -h /workspace || true
+echo "Pod setup complete. Run 'source $ENV_FILE' in this shell (auto-loaded in new shells)."

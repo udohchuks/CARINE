@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import importlib.util
+import time
+from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -150,6 +152,11 @@ class SmolVLALeader:
         self._prev_action: dict[str, float] | None = None
         self._last_t: float = 0.0
         self._announced = False
+        self._chunk_queue: deque[np.ndarray] = deque()
+        self._last_chunk: np.ndarray | None = None
+        self._chunk_index: int = 0
+        self._chunk_step: int = 0
+        self._last_inference_ms: float = 0.0
 
         if policy_override is not None:
             self._policy = policy_override
@@ -163,6 +170,9 @@ class SmolVLALeader:
             self._device = "cpu"
             self._precision = "fp32"
             self._use_torch = False
+            self._n_action_steps: int | None = getattr(
+                getattr(policy_override, "config", None), "n_action_steps", None
+            )
             return
 
         if not smolvla_available():
@@ -192,6 +202,7 @@ class SmolVLALeader:
             preprocessor_overrides={"device_processor": {"device": self._device}},
         )
         self._image_keys = list(policy.config.image_features.keys())
+        self._n_action_steps = getattr(policy.config, "n_action_steps", None)
 
     @property
     def instruction(self) -> str:
@@ -203,20 +214,56 @@ class SmolVLALeader:
         """Human-readable summary of model, device, and precision."""
         return f"{self.cfg.model_id} (device={self._device}, precision={self._precision})"
 
+    @property
+    def last_chunk(self) -> np.ndarray | None:
+        """Most recently predicted action chunk ``(H, 6)`` in LeRobot units, or None."""
+        return None if self._last_chunk is None else self._last_chunk.copy()
+
+    @property
+    def pending_chunk(self) -> np.ndarray | None:
+        """Remaining unexecuted steps of ``last_chunk`` with shape ``(H_rem, 6)``, or None."""
+        if self._last_chunk is None:
+            return None
+        return self._last_chunk[self._chunk_step :].copy()
+
+    @property
+    def chunk_index(self) -> int:
+        """1-based counter incremented each time SmolVLA generates a new action chunk."""
+        return self._chunk_index
+
+    @property
+    def chunk_step(self) -> int:
+        """Number of steps already consumed from ``last_chunk``."""
+        return self._chunk_step
+
+    @property
+    def last_inference_ms(self) -> float:
+        """Wall-clock milliseconds spent on the most recent policy forward pass."""
+        return self._last_inference_ms
+
     def set_instruction(self, text: str, t: float | None = None) -> None:
         """Update the subtask instruction and clear any stale queued action chunk."""
         cleaned = text.strip()
         if cleaned and cleaned != self._instruction:
             self._instruction = cleaned
+            self._chunk_queue.clear()
+            self._last_chunk = None
+            self._chunk_step = 0
             if hasattr(self._policy, "reset"):
                 self._policy.reset()
             if self._on_phase is not None:
                 self._on_phase(self._last_t if t is None else t, "smolvla", cleaned)
+                self._announced = True
 
     def reset(self) -> None:
         """Reset SmolVLA's internal action chunk queue and smoothing state."""
         self._prev_action = None
         self._announced = False
+        self._chunk_queue.clear()
+        self._last_chunk = None
+        self._chunk_index = 0
+        self._chunk_step = 0
+        self._last_inference_ms = 0.0
         if hasattr(self._policy, "reset"):
             self._policy.reset()
 
@@ -254,6 +301,78 @@ class SmolVLALeader:
             batch[k] = tensor
         return batch
 
+    def _predict_chunk(self, obs: dict[str, Any]) -> np.ndarray:
+        """Run one policy forward pass and return an ``(H, 6)`` chunk in LeRobot units."""
+        t0 = time.perf_counter()
+        batch = self._build_batch(obs)
+        batch = self._preprocess(batch)
+        has_chunk_api = hasattr(self._policy, "predict_action_chunk")
+
+        if not self._use_torch:
+            if has_chunk_api:
+                raw_chunk = self._policy.predict_action_chunk(batch)
+                arr = np.asarray(raw_chunk, dtype=np.float64)
+                if arr.ndim == 3:
+                    arr = arr[0]
+                elif arr.ndim == 1:
+                    arr = arr[None, :]
+                steps = [
+                    np.asarray(self._postprocess(arr[i]), dtype=np.float64).reshape(-1)[
+                        : len(JOINT_NAMES)
+                    ]
+                    for i in range(arr.shape[0])
+                ]
+                chunk = np.stack(steps, axis=0)
+            else:
+                raw_action = self._postprocess(self._policy.select_action(batch))
+                vec = np.asarray(raw_action, dtype=np.float64).reshape(-1)[: len(JOINT_NAMES)]
+                chunk = vec[None, :]
+        else:
+            import torch
+
+            amp_dtype = (
+                torch.bfloat16
+                if self._precision == "bf16"
+                else (torch.float16 if self._precision == "fp16" else None)
+            )
+            use_amp = amp_dtype is not None and self._device.startswith("cuda")
+            with torch.inference_mode():
+                if has_chunk_api:
+                    if use_amp:
+                        with torch.autocast(device_type="cuda", dtype=amp_dtype):
+                            raw_chunk = self._policy.predict_action_chunk(batch)
+                    else:
+                        raw_chunk = self._policy.predict_action_chunk(batch)
+                    # raw_chunk has shape (B, H, D) or (H, D); postprocess per step so any
+                    # LeRobot normalizer expecting (B, D) works reliably.
+                    if raw_chunk.ndim == 2:
+                        raw_chunk = raw_chunk.unsqueeze(0)
+                    horizon = raw_chunk.shape[1]
+                    steps = []
+                    for i in range(horizon):
+                        step_act = self._postprocess(raw_chunk[:, i, :])
+                        vec = step_act.detach().float().cpu().numpy().reshape(-1)[
+                            : len(JOINT_NAMES)
+                        ]
+                        steps.append(vec.astype(np.float64))
+                    chunk = np.stack(steps, axis=0)
+                else:
+                    if use_amp:
+                        with torch.autocast(device_type="cuda", dtype=amp_dtype):
+                            raw_action = self._policy.select_action(batch)
+                    else:
+                        raw_action = self._policy.select_action(batch)
+                    raw_action = self._postprocess(raw_action)
+                    vec = raw_action.detach().float().cpu().numpy().reshape(-1)[
+                        : len(JOINT_NAMES)
+                    ]
+                    chunk = vec.astype(np.float64)[None, :]
+
+        if self._n_action_steps is not None and self._n_action_steps > 0:
+            chunk = chunk[: int(self._n_action_steps)]
+        self._last_inference_ms = (time.perf_counter() - t0) * 1000.0
+        return chunk
+
     def get_action(self, t: float) -> dict[str, float]:
         """Query SmolVLA from the latest observation and return a clamped LeRobot action."""
         self._last_t = t
@@ -265,29 +384,15 @@ class SmolVLALeader:
         if self._prev_action is None:
             self._prev_action = {f"{j}.pos": float(obs[f"{j}.pos"]) for j in JOINT_NAMES}
 
-        batch = self._build_batch(obs)
-        batch = self._preprocess(batch)
+        if not self._chunk_queue:
+            chunk = self._predict_chunk(obs)
+            self._last_chunk = chunk
+            self._chunk_index += 1
+            self._chunk_step = 0
+            self._chunk_queue.extend(chunk)
 
-        if not self._use_torch:
-            raw_action = self._postprocess(self._policy.select_action(batch))
-            vec = np.asarray(raw_action, dtype=np.float64).reshape(-1)
-        else:
-            import torch
-
-            amp_dtype = (
-                torch.bfloat16
-                if self._precision == "bf16"
-                else (torch.float16 if self._precision == "fp16" else None)
-            )
-            use_amp = amp_dtype is not None and self._device.startswith("cuda")
-            with torch.inference_mode():
-                if use_amp:
-                    with torch.autocast(device_type="cuda", dtype=amp_dtype):
-                        raw_action = self._policy.select_action(batch)
-                else:
-                    raw_action = self._policy.select_action(batch)
-                raw_action = self._postprocess(raw_action)
-            vec = raw_action.detach().float().cpu().numpy().reshape(-1)
+        vec = self._chunk_queue.popleft()
+        self._chunk_step += 1
 
         action = _clamp_action(vec, self._prev_action, self.cfg.max_joint_step_deg)
         self._prev_action = action

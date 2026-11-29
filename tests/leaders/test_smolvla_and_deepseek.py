@@ -101,6 +101,64 @@ def test_smolvla_leader_clamps_steps_and_resets_on_new_instruction() -> None:
     assert phases[-1] == (1.5, "smolvla", "Place the lemon in the box.")
 
 
+class _FakeChunkPolicy:
+    def __init__(self, chunk: np.ndarray, n_action_steps: int | None = None) -> None:
+        self.chunk = np.asarray(chunk, dtype=np.float32)
+        self.calls = 0
+        self.config = type("Cfg", (), {"n_action_steps": n_action_steps})()
+
+    def reset(self) -> None:
+        pass
+
+    def predict_action_chunk(self, batch: dict[str, Any]) -> np.ndarray:
+        self.calls += 1
+        return self.chunk[None, :, :]
+
+
+def test_smolvla_leader_exposes_action_chunk_and_steps_through_queue() -> None:
+    chunk = np.array(
+        [
+            [2.0, 0.0, 0.0, 0.0, 0.0, 40.0],
+            [4.0, 0.0, 0.0, 0.0, 0.0, 35.0],
+            [6.0, 0.0, 0.0, 0.0, 0.0, 30.0],
+            [8.0, 0.0, 0.0, 0.0, 0.0, 25.0],
+        ],
+        dtype=np.float32,
+    )
+    fake = _FakeChunkPolicy(chunk, n_action_steps=3)
+    leader = SmolVLALeader(
+        obs_provider=_dummy_obs,
+        instruction="Pick up the pear.",
+        cfg=SmolVLAConfig(max_joint_step_deg=50.0),
+        policy_override=fake,
+    )
+    assert leader.last_chunk is None
+    assert leader.chunk_index == 0
+
+    a1 = leader.get_action(0.0)
+    assert fake.calls == 1
+    assert leader.chunk_index == 1
+    assert leader.chunk_step == 1
+    assert leader.last_chunk is not None
+    assert leader.last_chunk.shape == (3, 6)
+    assert leader.pending_chunk is not None
+    assert leader.pending_chunk.shape == (2, 6)
+    assert a1["shoulder_pan.pos"] == pytest.approx(2.0)
+
+    a2 = leader.get_action(0.03)
+    a3 = leader.get_action(0.06)
+    assert fake.calls == 1
+    assert a2["shoulder_pan.pos"] == pytest.approx(4.0)
+    assert a3["shoulder_pan.pos"] == pytest.approx(6.0)
+    assert leader.chunk_step == 3
+
+    # 4th call exhausts the 3-step queue and triggers a fresh chunk.
+    leader.get_action(0.09)
+    assert fake.calls == 2
+    assert leader.chunk_index == 2
+    assert leader.chunk_step == 1
+
+
 def test_deepseek_planner_requires_api_key(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("DEEPSEEK_API_KEY", raising=False)
     with pytest.raises(RuntimeError, match="DEEPSEEK_API_KEY"):

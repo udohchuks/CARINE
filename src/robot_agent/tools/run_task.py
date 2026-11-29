@@ -139,6 +139,38 @@ def _build_parser() -> argparse.ArgumentParser:
         default=None,
         help="Optional path to save a Rerun .rrd recording (nothing is saved unless given).",
     )
+    parser.add_argument(
+        "--project-chunks",
+        action="store_true",
+        help="Project predicted VLA action chunks onto the calibrated scene camera image.",
+    )
+    parser.add_argument(
+        "--save-figures",
+        type=Path,
+        default=None,
+        help=(
+            "Optional directory to archive labeled raw/projected/wrist PNGs and JSON metadata "
+            "(also enables --project-chunks for VLA leaders)."
+        ),
+    )
+    parser.add_argument(
+        "--figure-interval",
+        type=float,
+        default=3.0,
+        help="Seconds between periodic figure captures when no new chunk fires (default: 3.0).",
+    )
+    parser.add_argument(
+        "--calib-pos-noise",
+        type=float,
+        default=0.0,
+        help="Simulated camera position calibration error std in metres (default: 0.0).",
+    )
+    parser.add_argument(
+        "--calib-rot-noise",
+        type=float,
+        default=0.0,
+        help="Simulated camera rotation calibration error std in degrees (default: 0.0).",
+    )
     return parser
 
 
@@ -147,7 +179,9 @@ def run_episode_cli(argv: list[str] | None = None) -> int:
     args = _build_parser().parse_args(argv)
     uses_vla = args.leader in ("smolvla", "deepseek_smolvla")
     need_rerun = bool(args.rerun or args.save is not None)
-    need_cameras = bool(need_rerun or uses_vla)
+    want_figures = args.save_figures is not None
+    want_projection = bool(args.project_chunks or (want_figures and uses_vla))
+    need_cameras = bool(need_rerun or uses_vla or want_figures or want_projection)
 
     if need_cameras:
         configure_gl(args.gl)
@@ -286,10 +320,58 @@ def run_episode_cli(argv: list[str] | None = None) -> int:
         if args.save is not None:
             print(f"Recording to: {args.save}", flush=True)
 
+    projector: Any = None
+    if want_projection:
+        from robot_agent.viz.projection import ActionChunkProjector, CalibrationNoise
+
+        calib_noise = CalibrationNoise(
+            pos_std_m=float(args.calib_pos_noise),
+            rot_std_deg=float(args.calib_rot_noise),
+        )
+        projector = ActionChunkProjector(
+            follower.model,
+            follower.gripper_range,
+            camera="scene",
+            image_size=scene_cfg.cameras["scene"].size,
+            calibration_noise=calib_noise,
+            rng_seed=int(episode.seed),
+        )
+
+    figure_archive: Any = None
+    if want_figures:
+        from datetime import UTC, datetime
+
+        from robot_agent.sim.config import repo_root
+        from robot_agent.viz.figures import FigureArchive
+
+        model_id = None
+        if uses_vla:
+            vla_obj = getattr(leader, "_vla", leader)
+            vla_cfg_obj = getattr(vla_obj, "cfg", None)
+            model_id = getattr(vla_cfg_obj, "model_id", None) or args.smolvla_model
+        stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+        figure_archive = FigureArchive(
+            args.save_figures,
+            run_id=f"{stamp}_{episode.task}_{args.leader}_seed{episode.seed}",
+            common_meta={
+                "task": episode.task,
+                "seed": int(episode.seed),
+                "instruction": episode.instruction,
+                "leader": args.leader,
+                "model_id": model_id,
+                "background": scene_cfg.background.kind,
+                "objects": objects,
+            },
+            repo_dir=repo_root(),
+        )
+        print(f"Saving labeled figures to: {figure_archive.run_dir}", flush=True)
+
     dt = 1.0 / scene_cfg.control.rate_hz
     limit_s = min(float(episode.time_limit_s), float(args.max_seconds))
     max_ticks = int(limit_s / dt) + 1
     next_print_s = 0.0
+    next_figure_s = 0.0
+    last_saved_chunk_idx = 0
     result = scorer.score(state, 0.0)
 
     try:
@@ -298,6 +380,18 @@ def run_episode_cli(argv: list[str] | None = None) -> int:
             tick_obs_cache.clear()
             sim_t = tick * dt
             action = scene_cfg.home_pose if leader is None else leader.get_action(sim_t)
+
+            # Capture pre-step observation before physics advances when figures/projection need it.
+            cur_chunk_idx = int(getattr(leader, "chunk_index", 0)) if leader is not None else 0
+            cur_chunk_step = int(getattr(leader, "chunk_step", 0)) if leader is not None else 0
+            chunk_arr = getattr(leader, "last_chunk", None) if leader is not None else None
+            new_chunk_fired = cur_chunk_idx > last_saved_chunk_idx
+            if rerun_stream is not None or (
+                figure_archive is not None
+                and (tick == 0 or new_chunk_fired or sim_t >= next_figure_s or tick == max_ticks - 1)
+            ):
+                _get_tick_obs()
+
             follower.send_action(action)
             follower.step()
 
@@ -310,25 +404,86 @@ def run_episode_cli(argv: list[str] | None = None) -> int:
                 print(score_line, flush=True)
                 next_print_s += 1.0
 
-            if rerun_stream is not None:
+            is_last_tick = bool(result.done or sim_t >= limit_s or tick == max_ticks - 1)
+            should_save_fig = figure_archive is not None and (
+                tick == 0 or new_chunk_fired or sim_t >= next_figure_s or is_last_tick
+            )
+
+            if rerun_stream is not None or should_save_fig:
                 obs = _get_tick_obs()
-                rerun_stream.log_step(
-                    t=sim_t,
-                    obs=obs,
-                    action=action,
-                    score_text=score_line,
-                    phase_text=last_phase,
-                    instruction=episode.instruction,
-                )
-                if args.rerun:
-                    remaining = ((tick + 1) * dt) - (time.perf_counter() - start_wall)
-                    if remaining > 0.0:
-                        time.sleep(remaining)
+                projected_img = None
+                projected_meta: dict[str, Any] | None = None
+                if projector is not None and chunk_arr is not None:
+                    from robot_agent.viz.projection import draw_projected_chunk
+
+                    proj = projector.project_chunk(chunk_arr, current_obs=obs)
+                    projected_img = draw_projected_chunk(
+                        obs["scene"],
+                        proj,
+                        executed_steps=max(0, cur_chunk_step - 1),
+                        label=f"t={sim_t:.1f}s | chunk #{cur_chunk_idx} | {args.leader}",
+                    )
+                    projected_meta = proj.summary_dict()
+
+                if rerun_stream is not None:
+                    log_obs = dict(obs)
+                    if projected_img is not None:
+                        log_obs["scene_projected"] = projected_img
+                    rerun_stream.log_step(
+                        t=sim_t,
+                        obs=log_obs,
+                        action=action,
+                        score_text=score_line,
+                        phase_text=last_phase,
+                        instruction=episode.instruction,
+                    )
+                    if args.rerun:
+                        remaining = ((tick + 1) * dt) - (time.perf_counter() - start_wall)
+                        if remaining > 0.0:
+                            time.sleep(remaining)
+
+                if should_save_fig:
+                    tag = (
+                        "chunk"
+                        if new_chunk_fired
+                        else ("final" if is_last_tick else ("init" if tick == 0 else "periodic"))
+                    )
+                    figure_archive.save_figure(
+                        scene_raw=obs["scene"],
+                        scene_projected=projected_img,
+                        wrist_raw=obs.get("wrist"),
+                        tag=tag,
+                        sim_time_s=sim_t,
+                        tick=tick,
+                        chunk_index=cur_chunk_idx,
+                        chunk_step=cur_chunk_step,
+                        caption=f"{episode.task} ({args.leader}) — {last_phase}",
+                        extra_meta={
+                            "phase": last_phase,
+                            "score": score_line,
+                            "success": bool(result.success),
+                            "inference_ms": round(
+                                float(getattr(leader, "last_inference_ms", 0.0)), 2
+                            )
+                            if leader is not None
+                            else 0.0,
+                            "projection": projected_meta,
+                        },
+                    )
+                    if new_chunk_fired:
+                        last_saved_chunk_idx = cur_chunk_idx
+                    if sim_t >= next_figure_s:
+                        next_figure_s = sim_t + max(0.5, float(args.figure_interval))
 
             if result.done or sim_t >= limit_s:
                 break
 
         print(f"Final: {_format_score(episode, result)}", flush=True)
+        if figure_archive is not None:
+            print(
+                f"Archived {figure_archive.count} labeled figures in {figure_archive.run_dir}",
+                flush=True,
+            )
     finally:
         if rerun_stream is not None:
             rerun_stream.close()

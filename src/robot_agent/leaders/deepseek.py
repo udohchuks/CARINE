@@ -231,6 +231,31 @@ class DeepSeekSmolVLALeader:
         self._history = []
         self._vla.reset()
 
+    @property
+    def last_chunk(self) -> np.ndarray | None:
+        """Forward the underlying VLA's most recent ``(H, 6)`` action chunk."""
+        return getattr(self._vla, "last_chunk", None)
+
+    @property
+    def pending_chunk(self) -> np.ndarray | None:
+        """Forward the remaining unexecuted steps of the underlying VLA chunk."""
+        return getattr(self._vla, "pending_chunk", None)
+
+    @property
+    def chunk_index(self) -> int:
+        """Forward the underlying VLA's 1-based chunk counter."""
+        return int(getattr(self._vla, "chunk_index", 0))
+
+    @property
+    def chunk_step(self) -> int:
+        """Forward how many steps of the current chunk have been executed."""
+        return int(getattr(self._vla, "chunk_step", 0))
+
+    @property
+    def last_inference_ms(self) -> float:
+        """Forward the underlying VLA's last chunk inference time in milliseconds."""
+        return float(getattr(self._vla, "last_inference_ms", 0.0))
+
     def _joint_summary(self, obs: dict[str, Any]) -> str:
         parts = [f"{j}={float(obs[f'{j}.pos']):.1f}" for j in JOINT_NAMES if f"{j}.pos" in obs]
         return ", ".join(parts)
