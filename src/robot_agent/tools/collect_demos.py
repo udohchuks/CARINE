@@ -83,8 +83,8 @@ def _build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--max-seconds",
         type=float,
-        default=60.0,
-        help="Hard cap on simulated episode duration in seconds (default: 60).",
+        default=90.0,
+        help="Hard cap on simulated episode duration in seconds (default: 90).",
     )
     parser.add_argument(
         "--gl",
@@ -241,7 +241,7 @@ def collect_demos_cli(argv: list[str] | None = None) -> int:
     max_attempts = (
         int(args.max_attempts)
         if args.max_attempts is not None
-        else max(args.episodes * 2, args.episodes + 10)
+        else max(args.episodes * 3, args.episodes + 20)
     )
     saved_episodes: list[dict[str, Any]] = []
     skipped_seeds: list[int] = []

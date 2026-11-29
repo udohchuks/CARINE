@@ -452,6 +452,8 @@ def run_episode_cli(argv: list[str] | None = None) -> int:
                         label=f"t={sim_t:.1f}s | chunk #{cur_chunk_idx} | {args.leader}",
                     )
                     projected_meta = proj.summary_dict()
+                    if leader is not None and hasattr(leader, "set_projected_scene"):
+                        leader.set_projected_scene(projected_img)
                     if args.project_3d:
                         projected_3d = proj.points_3d
 
@@ -522,6 +524,8 @@ def run_episode_cli(argv: list[str] | None = None) -> int:
                 flush=True,
             )
     finally:
+        if leader is not None and hasattr(leader, "close"):
+            leader.close()
         if video_recorder is not None:
             saved_vid = video_recorder.close()
             if saved_vid is not None:

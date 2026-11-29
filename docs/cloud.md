@@ -10,7 +10,7 @@ Check the current price on RunPod before creating a volume or starting a pod. St
 
 1. Open RunPod → **Storage** → **New Network Volume**.
 2. Pick a region that has the GPU you want (for example, an RTX 4090, L4, or RTX A4000 — 16–24 GB VRAM is plenty for both headless rendering and **SmolVLA** fine-tuning).
-3. Set the size to **20 GB** (enough for the repository, `uv` caches, Python environment, and SmolVLA checkpoints).
+3. Set the size to **30 GB** (enough for the repository, Python environment, SmolVLA weights, 50-episode dataset, and fine-tuning checkpoints).
 4. Create the volume. It mounts at `/workspace` on every pod you attach it to, so your files survive pod restarts.
 
 ---
@@ -150,21 +150,27 @@ When you are ready to fine-tune SmolVLA on teacher demonstrations on a single 16
 ```bash
 export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
 uv run lerobot-train \
-  --policy.path=lerobot/smolvla_base \
-  --policy.push_to_hub=false \
+  --policy.path=Harrysunshine/so101-smolvla-sim-real-10task \
+  --dataset.repo_id=local/so101_order_packing \
+  --dataset.root=/workspace/demos/order_packing/dataset \
+  --rename_map='{"observation.images.scene": "observation.images.camera1", "observation.images.wrist": "observation.images.camera2"}' \
+  --policy.empty_cameras=1 \
   --policy.freeze_vision_encoder=true \
   --policy.train_expert_only=true \
+  --policy.push_to_hub=false \
   --accelerator.mixed_precision=bf16 \
   --batch_size=16 \
-  --steps=20000 \
-  --dataset.repo_id=<your-dataset-id>
+  --steps=5000 \
+  --save_freq=5000 \
+  --output_dir=/workspace/checkpoints/smolvla_order_packing
 ```
 
 Then evaluate your trained checkpoint directly through `run-task`:
 
 ```bash
 uv run run-task --task order_packing --seed 10000 --leader deepseek_smolvla \
-  --smolvla-model /workspace/checkpoints/smolvla_last --rerun
+  --smolvla-model /workspace/checkpoints/smolvla_order_packing/checkpoints/last/pretrained_model \
+  --project-chunks --save-figures /workspace/robot_agent/outputs/figures --rerun
 ```
 
 ---

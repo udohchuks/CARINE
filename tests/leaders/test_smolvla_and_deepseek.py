@@ -52,7 +52,7 @@ def test_load_default_smolvla_config() -> None:
 def test_camera_mapping_base_and_finetuned_keys() -> None:
     obs = _dummy_obs()
 
-    # Base checkpoint with 3 generic camera slots -> pads camera3 with zeros.
+    # Base checkpoint with 3 generic camera slots -> omits missing camera3 so SmolVLA masks it.
     base_map = map_cameras_to_policy_keys(
         obs,
         ["observation.images.camera1", "observation.images.camera2", "observation.images.camera3"],
@@ -60,8 +60,7 @@ def test_camera_mapping_base_and_finetuned_keys() -> None:
     )
     assert np.array_equal(base_map["observation.images.camera1"], obs["scene"])
     assert np.array_equal(base_map["observation.images.camera2"], obs["wrist"])
-    assert base_map["observation.images.camera3"].shape == obs["scene"].shape
-    assert int(base_map["observation.images.camera3"].sum()) == 0
+    assert "observation.images.camera3" not in base_map
 
     # Fine-tuned checkpoint with exact camera names.
     ft_map = map_cameras_to_policy_keys(
@@ -201,6 +200,7 @@ def test_deepseek_smolvla_orchestrator_replans_on_cadence() -> None:
         obs_provider=_dummy_obs,
         task_instruction="Pack the strawberry and the sponge into the box.",
         replan_interval_s=5.0,
+        async_replan=False,
         on_phase=lambda t, o, p: events.append((t, o, p)),
     )
 
@@ -223,6 +223,72 @@ def test_deepseek_smolvla_orchestrator_replans_on_cadence() -> None:
     assert len(calls) == 2
     assert vla_leader.instruction == "Pick up the sponge and place it in the box."
     assert any(src == "deepseek" for _, src, _ in events)
+
+
+def test_deepseek_async_replan_is_non_blocking_and_includes_projected_scene() -> None:
+    import threading
+    import time
+
+    release = threading.Event()
+    received_payloads: list[dict[str, Any]] = []
+
+    def _slow_transport(
+        url: str, headers: dict[str, str], payload: dict[str, Any]
+    ) -> dict[str, Any]:
+        received_payloads.append(payload)
+        release.wait(timeout=2.0)
+        return {
+            "choices": [
+                {
+                    "message": {
+                        "content": json.dumps(
+                            {"subtask": "Pick up the strawberry.", "done": False, "reason": "async"}
+                        )
+                    }
+                }
+            ]
+        }
+
+    planner = DeepSeekPlanner(api_key="test-key", transport=_slow_transport)
+    vla_leader = SmolVLALeader(
+        obs_provider=_dummy_obs,
+        instruction="Initial task.",
+        cfg=SmolVLAConfig(max_joint_step_deg=15.0),
+        policy_override=_FakePolicy([1.0, 0.0, 0.0, 0.0, 0.0, 25.0]),
+    )
+    orch = DeepSeekSmolVLALeader(
+        planner=planner,
+        vla=vla_leader,
+        obs_provider=_dummy_obs,
+        task_instruction="Pack the strawberry.",
+        replan_interval_s=5.0,
+        async_replan=True,
+    )
+    try:
+        orch.set_projected_scene(np.full((64, 64, 3), 200, dtype=np.uint8))
+        t0 = time.perf_counter()
+        orch.get_action(0.0)
+        elapsed_ms = (time.perf_counter() - t0) * 1000.0
+        # Must return immediately without waiting for the slow API thread.
+        assert elapsed_ms < 250.0
+        assert vla_leader.instruction == "Initial task."
+
+        release.set()
+        deadline = time.perf_counter() + 2.0
+        while time.perf_counter() < deadline:
+            orch.get_action(0.1)
+            if vla_leader.instruction == "Pick up the strawberry.":
+                break
+            time.sleep(0.01)
+
+        assert vla_leader.instruction == "Pick up the strawberry."
+        assert len(received_payloads) == 1
+        user_content = received_payloads[0]["messages"][1]["content"]
+        image_parts = [p for p in user_content if p.get("type") == "image_url"]
+        # scene + wrist + scene_projected = 3 images
+        assert len(image_parts) == 3
+    finally:
+        orch.close()
 
 
 def test_run_task_smolvla_missing_extra_exits_cleanly() -> None:

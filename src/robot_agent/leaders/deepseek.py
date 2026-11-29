@@ -9,6 +9,7 @@ import os
 import urllib.error
 import urllib.request
 from collections.abc import Callable
+from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass
 from typing import Any
 
@@ -18,15 +19,16 @@ from PIL import Image
 from robot_agent.sim.units import JOINT_NAMES
 
 DEFAULT_DEEPSEEK_BASE_URL = "https://api.deepseek.com"
-DEFAULT_DEEPSEEK_MODEL = "deepseek-chat"
+DEFAULT_DEEPSEEK_MODEL = "deepseek-flash"
 
 _SYSTEM_PROMPT = (
     "You are System 2, the visual task orchestrator for a 6-DOF SO-101 tabletop robot arm. "
-    "You receive the live overhead scene camera image, the wrist camera image, the overall task "
-    "instruction, elapsed time, current joint positions, and previous subtasks. "
+    "You receive the live overhead scene camera image (and optionally scene_projected showing "
+    "SmolVLA's predicted future gripper path from cyan to magenta), the wrist camera image, "
+    "the overall task instruction, elapsed time, current joint positions, and previous subtasks. "
     "Inspect the images carefully to see what is on the table, what is already in the container, "
-    "and what the gripper is near. Output ONE concise, concrete low-level instruction for the "
-    "System 1 VLA policy to execute next "
+    "and whether SmolVLA's predicted path is aiming at the right object. Output ONE concise, "
+    "concrete low-level instruction for the System 1 VLA policy to execute next "
     "(for example: 'Pick up the strawberry and place it into the brown box.'). "
     "Respond with strict JSON only: "
     '{"subtask": "<short imperative instruction>", "done": false, "reason": "<brief visual reason>"}'
@@ -166,6 +168,7 @@ class DeepSeekPlanner:
             ],
             "temperature": 0.2,
             "max_tokens": 160,
+            "thinking": {"type": "disabled"},
             "response_format": {"type": "json_object"},
         }
         try:
@@ -177,13 +180,18 @@ class DeepSeekPlanner:
                 payload["messages"][1]["content"] = user_text
                 resp = self._post_json(url, headers, payload)
             else:
-                raise
-        content = resp["choices"][0]["message"]["content"]
+                detail = ""
+                try:
+                    detail = exc.read().decode("utf-8", errors="replace")[:300]
+                except OSError:
+                    detail = ""
+                raise RuntimeError(f"DeepSeek HTTP {exc.code}: {detail or exc.reason}") from exc
+        content = resp["choices"][0]["message"].get("content") or ""
         return _parse_plan(content, fallback=task_instruction)
 
 
-def _parse_plan(raw_content: str, fallback: str) -> DeepSeekPlan:
-    text = raw_content.strip()
+def _parse_plan(raw_content: str | None, fallback: str) -> DeepSeekPlan:
+    text = (raw_content or "").strip()
     if text.startswith("```"):
         lines = [ln for ln in text.splitlines() if not ln.strip().startswith("```")]
         text = "\n".join(lines).strip()
@@ -200,10 +208,12 @@ def _parse_plan(raw_content: str, fallback: str) -> DeepSeekPlan:
 class DeepSeekSmolVLALeader:
     """Hierarchical System 2 (multimodal DeepSeek API) + System 1 (SmolVLA) leader.
 
-    Sends live ``scene`` and ``wrist`` camera images + joint positions from
-    ``obs_provider`` to DeepSeek on a slow cadence (default every 6 s), while
-    SmolVLA runs continuously at 30 Hz on the GPU. Never accesses privileged
-    object poses.
+    Sends live ``scene`` (plus ``scene_projected`` when available) and ``wrist``
+    camera images + joint positions from ``obs_provider`` to DeepSeek on a slow
+    cadence (default every 6 s), while SmolVLA runs continuously at 30 Hz on the
+    GPU. By default (``async_replan=True``), DeepSeek calls run in a background
+    thread so API latency never blocks the 30 Hz control loop (Rule 2). Never
+    accesses privileged object poses.
     """
 
     def __init__(
@@ -214,6 +224,7 @@ class DeepSeekSmolVLALeader:
         task_instruction: str,
         *,
         replan_interval_s: float = 6.0,
+        async_replan: bool = True,
         on_phase: Callable[[float, str, str], None] | None = None,
     ) -> None:
         self._planner = planner
@@ -221,15 +232,40 @@ class DeepSeekSmolVLALeader:
         self._obs_provider = obs_provider
         self._task_instruction = task_instruction
         self._replan_interval_s = max(0.5, float(replan_interval_s))
+        self._async_replan = bool(async_replan)
         self._on_phase = on_phase
         self._next_plan_t: float = 0.0
         self._history: list[str] = []
+        self._generation: int = 0
+        self._last_projected_scene: np.ndarray | None = None
+        self._executor: ThreadPoolExecutor | None = (
+            ThreadPoolExecutor(max_workers=1, thread_name_prefix="deepseek")
+            if self._async_replan
+            else None
+        )
+        self._pending_future: Future[DeepSeekPlan] | None = None
+        self._pending_gen: int = 0
 
     def reset(self) -> None:
         """Reset both System 2 history and System 1 VLA state."""
+        self._generation += 1
         self._next_plan_t = 0.0
         self._history = []
+        self._last_projected_scene = None
+        self._pending_future = None
         self._vla.reset()
+
+    def close(self) -> None:
+        """Shut down the background DeepSeek worker thread cleanly."""
+        self._generation += 1
+        self._pending_future = None
+        if self._executor is not None:
+            self._executor.shutdown(wait=False, cancel_futures=True)
+            self._executor = None
+
+    def set_projected_scene(self, image: np.ndarray | None) -> None:
+        """Provide the latest action-chunk projected scene image for System 2 inspection."""
+        self._last_projected_scene = None if image is None else image.copy()
 
     @property
     def last_chunk(self) -> np.ndarray | None:
@@ -260,27 +296,71 @@ class DeepSeekSmolVLALeader:
         parts = [f"{j}={float(obs[f'{j}.pos']):.1f}" for j in JOINT_NAMES if f"{j}.pos" in obs]
         return ", ".join(parts)
 
+    def _apply_plan(self, plan: DeepSeekPlan, t: float) -> None:
+        self._history.append(plan.subtask)
+        self._vla.set_instruction(plan.subtask, t=t)
+        if self._on_phase is not None:
+            detail = f"{plan.subtask} ({plan.reason})" if plan.reason else plan.subtask
+            self._on_phase(t, "deepseek", detail)
+
+    def _poll_pending(self, t: float) -> None:
+        if self._pending_future is None or not self._pending_future.done():
+            return
+        fut = self._pending_future
+        gen = self._pending_gen
+        self._pending_future = None
+        if gen != self._generation:
+            return
+        try:
+            plan = fut.result()
+            self._apply_plan(plan, t)
+        except (OSError, ValueError, KeyError, RuntimeError, IndexError, TypeError, AttributeError) as exc:
+            if self._on_phase is not None:
+                self._on_phase(t, "deepseek", f"replan error (keeping previous): {exc}")
+
     def get_action(self, t: float) -> dict[str, float]:
-        """Periodically replan with visual DeepSeek, then step SmolVLA for the 30 Hz action."""
-        if t >= self._next_plan_t:
+        """Periodically replan with visual DeepSeek (non-blocking by default), then step SmolVLA."""
+        self._poll_pending(t)
+
+        if t >= self._next_plan_t and self._pending_future is None:
             obs = self._obs_provider()
-            cameras = extract_camera_images(obs)
-            try:
-                plan = self._planner.next_subtask(
+            cameras = {k: v.copy() for k, v in extract_camera_images(obs).items()}
+            if self._last_projected_scene is not None:
+                cameras["scene_projected"] = self._last_projected_scene.copy()
+            joint_summary = self._joint_summary(obs)
+            history_snapshot = list(self._history)
+            self._next_plan_t = t + self._replan_interval_s
+
+            if self._async_replan and self._executor is not None:
+                self._pending_gen = self._generation
+                self._pending_future = self._executor.submit(
+                    self._planner.next_subtask,
                     task_instruction=self._task_instruction,
                     elapsed_s=t,
-                    joint_summary=self._joint_summary(obs),
-                    history=self._history,
+                    joint_summary=joint_summary,
+                    history=history_snapshot,
                     camera_images=cameras,
                 )
-                self._history.append(plan.subtask)
-                self._vla.set_instruction(plan.subtask, t=t)
-                if self._on_phase is not None:
-                    detail = f"{plan.subtask} ({plan.reason})" if plan.reason else plan.subtask
-                    self._on_phase(t, "deepseek", detail)
-            except (OSError, ValueError, KeyError, RuntimeError) as exc:
-                if self._on_phase is not None:
-                    self._on_phase(t, "deepseek", f"replan error (keeping previous): {exc}")
-            self._next_plan_t = t + self._replan_interval_s
+            else:
+                try:
+                    plan = self._planner.next_subtask(
+                        task_instruction=self._task_instruction,
+                        elapsed_s=t,
+                        joint_summary=joint_summary,
+                        history=history_snapshot,
+                        camera_images=cameras,
+                    )
+                    self._apply_plan(plan, t)
+                except (
+                    OSError,
+                    ValueError,
+                    KeyError,
+                    RuntimeError,
+                    IndexError,
+                    TypeError,
+                    AttributeError,
+                ) as exc:
+                    if self._on_phase is not None:
+                        self._on_phase(t, "deepseek", f"replan error (keeping previous): {exc}")
 
         return self._vla.get_action(t)

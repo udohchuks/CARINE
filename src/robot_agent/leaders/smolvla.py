@@ -96,10 +96,8 @@ def map_cameras_to_policy_keys(
             mapped[pkey] = obs[suffix]
         elif idx < len(available_cams):
             mapped[pkey] = obs[available_cams[idx]]
-        else:
-            # Extra camera slot in base checkpoint (e.g. camera3): fill with black zeros matching shape.
-            ref = obs[available_cams[0]]
-            mapped[pkey] = np.zeros_like(ref)
+        # Leave extra/missing camera slots absent so SmolVLAPolicy.prepare_images()
+        # applies its native empty_cameras mask=0 identically to training.
     return mapped
 
 
