@@ -20,6 +20,7 @@ view-task = "robot_agent.tools.view_task:main"
 teacher-eval = "robot_agent.tools.teacher_eval:main"
 check-render = "robot_agent.tools.check_render:main"
 run-task = "robot_agent.tools.run_task:main"
+collect-demos = "robot_agent.tools.collect_demos:main"
 
 [build-system]
 requires = ["hatchling"]

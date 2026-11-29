@@ -10,10 +10,10 @@ export HF_HOME="/workspace/.cache/huggingface"
 export PYTORCH_CUDA_ALLOC_CONF="expandable_segments:True"
 export PATH="$HOME/.local/bin:$PATH"
 
-echo "[1/6] Checking system packages (git, curl, EGL, OpenGL, OSMesa)..."
+echo "[1/6] Checking system packages (git, curl, ffmpeg, EGL, OpenGL, OSMesa)..."
 if command -v apt-get >/dev/null 2>&1; then
     MISSING_PKGS=()
-    for pkg in git curl libegl1 libgl1 libosmesa6; do
+    for pkg in git curl ffmpeg libegl1 libgl1 libosmesa6; do
         if ! dpkg -s "$pkg" >/dev/null 2>&1; then
             MISSING_PKGS+=("$pkg")
         fi

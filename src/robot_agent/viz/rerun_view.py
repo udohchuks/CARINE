@@ -98,6 +98,7 @@ class RerunStream:
         score_text: str,
         phase_text: str,
         instruction: str,
+        projected_3d: np.ndarray | None = None,
     ) -> None:
         """Log one control tick of cameras, joints, commands, score, and phase."""
         rr = self._rr
@@ -118,6 +119,19 @@ class RerunStream:
             if key.endswith(".pos"):
                 joint = key.removesuffix(".pos")
                 rr.log(f"joints/command/{joint}", rr.Scalars(float(value)), recording=self._rec)
+
+        if projected_3d is not None and len(projected_3d) > 0:
+            pts = np.asarray(projected_3d, dtype=np.float32).reshape(-1, 3)
+            rr.log(
+                "world/projected_chunk/path",
+                rr.LineStrips3D([pts], colors=[[0, 229, 255]]),
+                recording=self._rec,
+            )
+            rr.log(
+                "world/projected_chunk/points",
+                rr.Points3D(pts, radii=0.004, colors=[[255, 179, 0]]),
+                recording=self._rec,
+            )
 
         rr.log("status/score", rr.TextDocument(score_text), recording=self._rec)
         rr.log("status/phase", rr.TextDocument(phase_text), recording=self._rec)

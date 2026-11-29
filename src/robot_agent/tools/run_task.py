@@ -145,12 +145,23 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Project predicted VLA action chunks onto the calibrated scene camera image.",
     )
     parser.add_argument(
+        "--project-3d",
+        action="store_true",
+        help="Opt-in: also log predicted 3D gripper chunk points into Rerun's 3D view.",
+    )
+    parser.add_argument(
+        "--save-video",
+        type=Path,
+        default=None,
+        help="Optional MP4 path to record the full 30 FPS side-by-side rollout video.",
+    )
+    parser.add_argument(
         "--save-figures",
         type=Path,
         default=None,
         help=(
-            "Optional directory to archive labeled raw/projected/wrist PNGs and JSON metadata "
-            "(also enables --project-chunks for VLA leaders)."
+            "Optional directory to archive labeled raw/projected/wrist PNGs, JSON metadata, "
+            "and a full 30 FPS rollout.mp4 (also enables --project-chunks for VLA leaders)."
         ),
     )
     parser.add_argument(
@@ -180,8 +191,9 @@ def run_episode_cli(argv: list[str] | None = None) -> int:
     uses_vla = args.leader in ("smolvla", "deepseek_smolvla")
     need_rerun = bool(args.rerun or args.save is not None)
     want_figures = args.save_figures is not None
-    want_projection = bool(args.project_chunks or (want_figures and uses_vla))
-    need_cameras = bool(need_rerun or uses_vla or want_figures or want_projection)
+    want_video = bool(args.save_video is not None or want_figures)
+    want_projection = bool(args.project_chunks or args.project_3d or (want_figures and uses_vla))
+    need_cameras = bool(need_rerun or uses_vla or want_figures or want_video or want_projection)
 
     if need_cameras:
         configure_gl(args.gl)
@@ -366,6 +378,17 @@ def run_episode_cli(argv: list[str] | None = None) -> int:
         )
         print(f"Saving labeled figures to: {figure_archive.run_dir}", flush=True)
 
+    video_recorder: Any = None
+    if want_video:
+        from robot_agent.viz.video import VideoRecorder
+
+        video_path = (
+            args.save_video
+            if args.save_video is not None
+            else (figure_archive.run_dir / "rollout.mp4")
+        )
+        video_recorder = VideoRecorder(video_path, fps=int(scene_cfg.control.rate_hz))
+
     dt = 1.0 / scene_cfg.control.rate_hz
     limit_s = min(float(episode.time_limit_s), float(args.max_seconds))
     max_ticks = int(limit_s / dt) + 1
@@ -381,14 +404,18 @@ def run_episode_cli(argv: list[str] | None = None) -> int:
             sim_t = tick * dt
             action = scene_cfg.home_pose if leader is None else leader.get_action(sim_t)
 
-            # Capture pre-step observation before physics advances when figures/projection need it.
+            # Capture pre-step observation before physics advances when figures/video/projection need it.
             cur_chunk_idx = int(getattr(leader, "chunk_index", 0)) if leader is not None else 0
             cur_chunk_step = int(getattr(leader, "chunk_step", 0)) if leader is not None else 0
             chunk_arr = getattr(leader, "last_chunk", None) if leader is not None else None
             new_chunk_fired = cur_chunk_idx > last_saved_chunk_idx
-            if rerun_stream is not None or (
-                figure_archive is not None
-                and (tick == 0 or new_chunk_fired or sim_t >= next_figure_s or tick == max_ticks - 1)
+            if (
+                rerun_stream is not None
+                or video_recorder is not None
+                or (
+                    figure_archive is not None
+                    and (tick == 0 or new_chunk_fired or sim_t >= next_figure_s or tick == max_ticks - 1)
+                )
             ):
                 _get_tick_obs()
 
@@ -409,10 +436,11 @@ def run_episode_cli(argv: list[str] | None = None) -> int:
                 tick == 0 or new_chunk_fired or sim_t >= next_figure_s or is_last_tick
             )
 
-            if rerun_stream is not None or should_save_fig:
+            if rerun_stream is not None or video_recorder is not None or should_save_fig:
                 obs = _get_tick_obs()
                 projected_img = None
                 projected_meta: dict[str, Any] | None = None
+                projected_3d = None
                 if projector is not None and chunk_arr is not None:
                     from robot_agent.viz.projection import draw_projected_chunk
 
@@ -424,6 +452,14 @@ def run_episode_cli(argv: list[str] | None = None) -> int:
                         label=f"t={sim_t:.1f}s | chunk #{cur_chunk_idx} | {args.leader}",
                     )
                     projected_meta = proj.summary_dict()
+                    if args.project_3d:
+                        projected_3d = proj.points_3d
+
+                if video_recorder is not None:
+                    from robot_agent.viz.video import compose_side_by_side
+
+                    primary_frame = projected_img if projected_img is not None else obs["scene"]
+                    video_recorder.write(compose_side_by_side(primary_frame, obs.get("wrist")))
 
                 if rerun_stream is not None:
                     log_obs = dict(obs)
@@ -436,6 +472,7 @@ def run_episode_cli(argv: list[str] | None = None) -> int:
                         score_text=score_line,
                         phase_text=last_phase,
                         instruction=episode.instruction,
+                        projected_3d=projected_3d,
                     )
                     if args.rerun:
                         remaining = ((tick + 1) * dt) - (time.perf_counter() - start_wall)
@@ -485,6 +522,13 @@ def run_episode_cli(argv: list[str] | None = None) -> int:
                 flush=True,
             )
     finally:
+        if video_recorder is not None:
+            saved_vid = video_recorder.close()
+            if saved_vid is not None:
+                print(
+                    f"Saved {video_recorder.frame_count}-frame video ({video_recorder.backend}): {saved_vid}",
+                    flush=True,
+                )
         if rerun_stream is not None:
             rerun_stream.close()
         follower.close()
