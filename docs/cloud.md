@@ -93,7 +93,7 @@ uv run pytest
 Then start a live episode streamed to Rerun:
 
 ```bash
-uv run run-task --task order_kitting --seed 3 --leader teacher --rerun
+uv run run-task --task order_packing --seed 3 --leader teacher --rerun
 ```
 
 Open the **full link** printed by `run-task --rerun` in Chrome (it points port `9090` at the port `9876` data stream):
@@ -111,13 +111,13 @@ You will see the `scene` and `wrist` cameras, all six joint positions and comman
 Runs save nothing by default. To record a run to a `.rrd` file for offline playback, pass `--save`:
 
 ```bash
-uv run run-task --task order_kitting --seed 3 --leader teacher --save outputs/runs/order_kitting_seed3.rrd
+uv run run-task --task order_packing --seed 3 --leader teacher --save outputs/runs/order_packing_seed3.rrd
 ```
 
 Download the `.rrd` file using RunPod's file browser or `scp`, then open it on your laptop (after `uv sync --extra sim --extra dev --extra viz` on the laptop):
 
 ```bash
-uv run rerun order_kitting_seed3.rrd
+uv run rerun order_packing_seed3.rrd
 ```
 
 ---
@@ -129,7 +129,7 @@ uv run rerun order_kitting_seed3.rrd
 **SmolVLA alone (zero-shot):**
 
 ```bash
-uv run run-task --task order_kitting --seed 3 --leader smolvla --rerun
+uv run run-task --task order_packing --seed 3 --leader smolvla --rerun
 ```
 
 **DeepSeek API (System 2) + SmolVLA (System 1):**
@@ -138,7 +138,7 @@ Set your DeepSeek API key in the pod shell (never commit it to git):
 
 ```bash
 export DEEPSEEK_API_KEY="sk-..."
-uv run run-task --task order_kitting --seed 3 --leader deepseek_smolvla --rerun
+uv run run-task --task order_packing --seed 3 --leader deepseek_smolvla --rerun
 ```
 
 Open the printed Rerun link in Chrome to watch DeepSeek's subtask plan (`status/phase`) and SmolVLA's 30 Hz arm control live.
@@ -163,7 +163,7 @@ uv run lerobot-train \
 Then evaluate your trained checkpoint directly through `run-task`:
 
 ```bash
-uv run run-task --task order_kitting --seed 10000 --leader deepseek_smolvla \
+uv run run-task --task order_packing --seed 10000 --leader deepseek_smolvla \
   --smolvla-model /workspace/checkpoints/smolvla_last --rerun
 ```
 

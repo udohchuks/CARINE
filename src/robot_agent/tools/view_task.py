@@ -1,4 +1,4 @@
-"""Open an order-kitting or sort-and-tidy episode in the MuJoCo viewer with live scoring."""
+"""Open an order-packing or sort-and-tidy episode in the MuJoCo viewer with live scoring."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from robot_agent.sim.follower import SimFollower
 from robot_agent.sim.objects import Catalog, PlacedItem, filter_catalog, load_catalog
 from robot_agent.sim.scene import SUPPORTED_BACKGROUNDS
 from robot_agent.sim.state import PrivilegedState
-from robot_agent.tasks import kitting, tidy
+from robot_agent.tasks import packing, tidy
 from robot_agent.tasks.disturbances import (
     AddDistractorMidway,
     Disturbance,
@@ -71,8 +71,8 @@ def _load_episode(args: argparse.Namespace, catalog: Catalog) -> Episode:
 
     if args.task is None:
         raise SystemExit("Provide either --task (with --seed) or --episode-file (with --index).")
-    if args.task == "order_kitting":
-        return kitting.generate(args.seed, catalog=catalog)
+    if args.task == "order_packing":
+        return packing.generate(args.seed, catalog=catalog)
     return tidy.generate(args.seed, catalog=catalog)
 
 
@@ -108,8 +108,8 @@ def _setup_disturbance(
     raise ValueError(f"Unknown disturbance kind: {kind!r}")
 
 
-def _format_score(episode: Episode, result: kitting.KittingResult | tidy.TidyResult) -> str:
-    if isinstance(result, kitting.KittingResult):
+def _format_score(episode: Episode, result: packing.PackingResult | tidy.TidyResult) -> str:
+    if isinstance(result, packing.PackingResult):
         total = len(episode.targets)
         moved = "yes" if result.box_moved else "no"
         status = "  SUCCESS" if result.success else ("  TIMEOUT" if result.done else "")
@@ -136,7 +136,7 @@ def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="View a task episode with live scoring.")
     parser.add_argument(
         "--task",
-        choices=("order_kitting", "sort_and_tidy"),
+        choices=("order_packing", "sort_and_tidy"),
         default=None,
         help="Task to generate on the fly (used with --seed).",
     )
@@ -243,10 +243,10 @@ def main(argv: list[str] | None = None) -> None:
             on_phase=_on_phase,
         )
 
-    scorer: kitting.KittingScorer | tidy.TidyScorer
-    if episode.task == "order_kitting":
-        hold_s = kitting.load_kitting_config().hold_s
-        scorer = kitting.KittingScorer(episode, catalog=catalog, hold_s=hold_s)
+    scorer: packing.PackingScorer | tidy.TidyScorer
+    if episode.task == "order_packing":
+        hold_s = packing.load_packing_config().hold_s
+        scorer = packing.PackingScorer(episode, catalog=catalog, hold_s=hold_s)
     else:
         hold_s = tidy.load_tidy_config().hold_s
         scorer = tidy.TidyScorer(episode, catalog=catalog, hold_s=hold_s)

@@ -17,7 +17,7 @@ from robot_agent.tasks.layout import (
 def test_episode_jsonl_round_trip(tmp_path: Path) -> None:
     episodes = [
         Episode(
-            task="order_kitting",
+            task="order_packing",
             seed=1,
             instruction="Pack the blue pen and the white die into the box.",
             items=[

@@ -1,4 +1,4 @@
-"""Tests for order-kitting episode generation and scoring."""
+"""Tests for order-packing episode generation and scoring."""
 
 import mujoco
 import numpy as np
@@ -7,7 +7,7 @@ from robot_agent.sim.config import load_scene_config
 from robot_agent.sim.follower import SimFollower
 from robot_agent.sim.objects import Catalog, load_catalog
 from robot_agent.sim.state import PrivilegedState
-from robot_agent.tasks.kitting import KittingScorer, generate, load_kitting_config
+from robot_agent.tasks.packing import PackingScorer, generate, load_packing_config
 
 
 class _DummyRenderer:
@@ -44,11 +44,11 @@ def _place_in_box(
 
 def test_generation_deterministic_and_uses_look_alikes() -> None:
     catalog = load_catalog()
-    cfg = load_kitting_config()
+    cfg = load_packing_config()
     ep_a = generate(7, catalog, cfg)
     ep_b = generate(7, catalog, cfg)
     assert ep_a == ep_b
-    assert ep_a.task == "order_kitting"
+    assert ep_a.task == "order_packing"
     assert isinstance(ep_a.targets, list)
     assert cfg.n_targets[0] <= len(ep_a.targets) <= cfg.n_targets[1]
 
@@ -61,16 +61,16 @@ def test_generation_deterministic_and_uses_look_alikes() -> None:
             assert spec.colour in target_colours or spec.category in target_categories
 
 
-def test_kitting_success_when_targets_placed_in_box() -> None:
+def test_packing_success_when_targets_placed_in_box() -> None:
     scene_cfg = load_scene_config()
     catalog = load_catalog()
-    task_cfg = load_kitting_config()
+    task_cfg = load_packing_config()
     ep = generate(3, catalog, task_cfg)
     assert isinstance(ep.targets, list)
 
     follower = SimFollower(scene_cfg, items=ep.items, catalog=catalog, renderer_override=_DummyRenderer())
     state = PrivilegedState(follower.model, follower.data)
-    scorer = KittingScorer(ep, catalog=catalog, hold_s=task_cfg.hold_s)
+    scorer = PackingScorer(ep, catalog=catalog, hold_s=task_cfg.hold_s)
 
     _place_in_box(follower, state, ep.targets, catalog)
 
@@ -89,10 +89,10 @@ def test_kitting_success_when_targets_placed_in_box() -> None:
     assert result.missing == 0
 
 
-def test_kitting_fails_with_distractor_in_box() -> None:
+def test_packing_fails_with_distractor_in_box() -> None:
     scene_cfg = load_scene_config()
     catalog = load_catalog()
-    task_cfg = load_kitting_config()
+    task_cfg = load_packing_config()
     ep = generate(3, catalog, task_cfg)
     assert isinstance(ep.targets, list)
 
@@ -103,7 +103,7 @@ def test_kitting_fails_with_distractor_in_box() -> None:
     )
     follower = SimFollower(scene_cfg, items=ep.items, catalog=catalog, renderer_override=_DummyRenderer())
     state = PrivilegedState(follower.model, follower.data)
-    scorer = KittingScorer(ep, catalog=catalog, hold_s=task_cfg.hold_s)
+    scorer = PackingScorer(ep, catalog=catalog, hold_s=task_cfg.hold_s)
 
     _place_in_box(follower, state, [*ep.targets, distractor], catalog)
 
@@ -117,15 +117,15 @@ def test_kitting_fails_with_distractor_in_box() -> None:
     assert result.wrong_items == 1
 
 
-def test_kitting_untouched_times_out() -> None:
+def test_packing_untouched_times_out() -> None:
     scene_cfg = load_scene_config()
     catalog = load_catalog()
-    task_cfg = load_kitting_config()
+    task_cfg = load_packing_config()
     ep = generate(3, catalog, task_cfg)
 
     follower = SimFollower(scene_cfg, items=ep.items, catalog=catalog, renderer_override=_DummyRenderer())
     state = PrivilegedState(follower.model, follower.data)
-    scorer = KittingScorer(ep, catalog=catalog, hold_s=task_cfg.hold_s)
+    scorer = PackingScorer(ep, catalog=catalog, hold_s=task_cfg.hold_s)
 
     result = scorer.score(state, ep.time_limit_s)
     assert result.success is False

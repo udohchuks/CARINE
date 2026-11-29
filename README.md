@@ -40,14 +40,14 @@ Run these from the repository folder, in a normal terminal (they open a window).
 | Command | What it does |
 |---|---|
 | `uv run view-scene` | The arm alone, moving through a scripted motion |
-| `uv run view-task --task order_kitting --seed 3` | An order-kitting episode: objects, look-alikes and a box. Prints the instruction and a live score every second |
-| `uv run view-task --task order_kitting --seed 3 --leader teacher` | Watches the privileged teacher pick the listed objects and pack them into the box |
+| `uv run view-task --task order_packing --seed 3` | An order-packing episode: objects, look-alikes and a box. Prints the instruction and a live score every second |
+| `uv run view-task --task order_packing --seed 3 --leader teacher` | Watches the privileged teacher pick the listed objects and pack them into the box |
 | `uv run view-task --task sort_and_tidy --seed 3 --leader teacher` | Watches the privileged teacher sort mixed objects into the left and right bins |
-| `uv run view-task --task order_kitting --seed 3 --leader teacher --disturbance move` | The same episode with a disturbance (`move`, `drop` or `add`) |
-| `uv run teacher-eval --task order_kitting --n 50` | Evaluates the privileged teacher over 50 headless episodes and saves a JSON report to `outputs/teacher_eval/` |
-| `uv run view-task --task order_kitting --seed 3 --place white_eraser=box,white_die=box` | Moves objects into containers 1 s after the start so you can test the scorer directly |
+| `uv run view-task --task order_packing --seed 3 --leader teacher --disturbance move` | The same episode with a disturbance (`move`, `drop` or `add`) |
+| `uv run teacher-eval --task order_packing --n 50` | Evaluates the privileged teacher over 50 headless episodes and saves a JSON report to `outputs/teacher_eval/` |
+| `uv run view-task --task order_packing --seed 3 --place white_eraser=box,white_die=box` | Moves objects into containers 1 s after the start so you can test the scorer directly |
 | `uv run capture-cameras` | Saves the scene and wrist camera images to `outputs/cameras/` (no window) |
-| `uv run make-episodes --task order_kitting --n 20` | Writes 20 episodes to `outputs/episodes/` (no window). Seeds 0–999 are for development; 10000–10999 are held out for testing |
+| `uv run make-episodes --task order_packing --n 20` | Writes 20 episodes to `outputs/episodes/` (no window). Seeds 0–999 are for development; 10000–10999 are held out for testing |
 | `uv run pytest` | Runs all tests (no window) |
 
 **In the viewer:** pass `--leader teacher` to watch the arm solve the task itself, or omit it (`--leader hold`, the default) to hold the ready pose. The terminal prints the instruction, each phase change, and a live score every second until the task reaches `SUCCESS` or times out. Press `[` or `]` to switch to the `scene` or `wrist_cam` camera, and Esc to return to the free camera. Close the window to stop.
@@ -56,7 +56,7 @@ Run these from the repository folder, in a normal terminal (they open a window).
 
 **Start delay:** `view-scene` and `view-task` show the scene for 3 s before the simulation starts, so the window is open when the motion begins. Change it with `--start-delay 5`, or turn it off with `--start-delay 0`.
 
-**Without a display** (cloud machines, automated checks): use `uv run check-render` and `uv run run-task --task order_kitting --seed 3 --leader teacher` (add `--rerun` for live browser viewing), or pass `--duration 5 --start-delay 0` to `view-scene` / `view-task`. On Linux, set `MUJOCO_GL=egl` for GPU camera rendering.
+**Without a display** (cloud machines, automated checks): use `uv run check-render` and `uv run run-task --task order_packing --seed 3 --leader teacher` (add `--rerun` for live browser viewing), or pass `--duration 5 --start-delay 0` to `view-scene` / `view-task`. On Linux, set `MUJOCO_GL=egl` for GPU camera rendering.
 
 ## Cloud (RunPod)
 

@@ -8,14 +8,14 @@ from robot_agent.tools.run_task import run_episode_cli
 from robot_agent.viz.rerun_view import RerunStream, rerun_available
 
 
-def test_run_task_order_kitting_seed_3_succeeds_without_saving(
+def test_run_task_order_packing_seed_3_succeeds_without_saving(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.chdir(tmp_path)
     rc = run_episode_cli(
         [
             "--task",
-            "order_kitting",
+            "order_packing",
             "--seed",
             "3",
             "--leader",
@@ -34,7 +34,7 @@ def test_run_task_hold_leader_exits_nonzero(
     rc = run_episode_cli(
         [
             "--task",
-            "order_kitting",
+            "order_packing",
             "--seed",
             "3",
             "--leader",
@@ -69,7 +69,7 @@ def test_run_task_saves_rrd_when_requested(tmp_path: Path) -> None:
     rc = run_episode_cli(
         [
             "--task",
-            "order_kitting",
+            "order_packing",
             "--seed",
             "3",
             "--leader",

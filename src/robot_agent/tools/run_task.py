@@ -25,7 +25,7 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--task",
-        choices=("order_kitting", "sort_and_tidy"),
+        choices=("order_packing", "sort_and_tidy"),
         default=None,
         help="Task to generate on the fly (used with --seed).",
     )
@@ -158,7 +158,7 @@ def run_episode_cli(argv: list[str] | None = None) -> int:
     from robot_agent.sim.follower import SimFollower
     from robot_agent.sim.objects import filter_catalog, load_catalog
     from robot_agent.sim.state import PrivilegedState
-    from robot_agent.tasks import kitting, tidy
+    from robot_agent.tasks import packing, tidy
     from robot_agent.tools.view_task import _format_score, _load_episode, _setup_disturbance
 
     rerun_stream: Any = None
@@ -264,10 +264,10 @@ def run_episode_cli(argv: list[str] | None = None) -> int:
         follower.close()
         return 1
 
-    scorer: kitting.KittingScorer | tidy.TidyScorer
-    if episode.task == "order_kitting":
-        hold_s = kitting.load_kitting_config().hold_s
-        scorer = kitting.KittingScorer(episode, catalog=catalog, hold_s=hold_s)
+    scorer: packing.PackingScorer | tidy.TidyScorer
+    if episode.task == "order_packing":
+        hold_s = packing.load_packing_config().hold_s
+        scorer = packing.PackingScorer(episode, catalog=catalog, hold_s=hold_s)
     else:
         hold_s = tidy.load_tidy_config().hold_s
         scorer = tidy.TidyScorer(episode, catalog=catalog, hold_s=hold_s)

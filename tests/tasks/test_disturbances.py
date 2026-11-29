@@ -13,7 +13,7 @@ from robot_agent.tasks.disturbances import (
     MoveDuringGrasp,
     park_spare_item,
 )
-from robot_agent.tasks.kitting import generate
+from robot_agent.tasks.packing import generate
 
 
 class _DummyRenderer:

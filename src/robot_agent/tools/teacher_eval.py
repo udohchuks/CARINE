@@ -16,7 +16,7 @@ from robot_agent.sim.config import load_scene_config, resolve_path
 from robot_agent.sim.follower import SimFollower
 from robot_agent.sim.objects import Catalog, PlacedItem, load_catalog
 from robot_agent.sim.state import PrivilegedState
-from robot_agent.tasks import kitting, tidy
+from robot_agent.tasks import packing, tidy
 from robot_agent.tasks.disturbances import (
     AddDistractorMidway,
     Disturbance,
@@ -67,7 +67,7 @@ def _setup_disturbance(
 
 
 def _failure_reason(
-    result: kitting.KittingResult | tidy.TidyResult,
+    result: packing.PackingResult | tidy.TidyResult,
     skipped: dict[str, str],
 ) -> str | None:
     if result.success:
@@ -75,7 +75,7 @@ def _failure_reason(
     if skipped:
         first_reason = next(iter(skipped.values()))
         return first_reason
-    if isinstance(result, kitting.KittingResult):
+    if isinstance(result, packing.PackingResult):
         if result.wrong_items > 0:
             return "wrong item in box"
         if result.missing > 0:
@@ -101,18 +101,18 @@ def evaluate(
     teacher_cfg = load_teacher_config()
     dt = 1.0 / scene_cfg.control.rate_hz
 
-    kitting_cfg = kitting.load_kitting_config() if task == "order_kitting" else None
+    packing_cfg = packing.load_packing_config() if task == "order_packing" else None
     tidy_cfg = tidy.load_tidy_config() if task == "sort_and_tidy" else None
 
     records: list[dict[str, Any]] = []
     reasons: Counter[str] = Counter()
 
     for seed in range(seed_start, seed_start + n):
-        if task == "order_kitting":
-            assert kitting_cfg is not None
-            episode = kitting.generate(seed, catalog=catalog, task_cfg=kitting_cfg)
-            scorer: kitting.KittingScorer | tidy.TidyScorer = kitting.KittingScorer(
-                episode, catalog=catalog, hold_s=kitting_cfg.hold_s
+        if task == "order_packing":
+            assert packing_cfg is not None
+            episode = packing.generate(seed, catalog=catalog, task_cfg=packing_cfg)
+            scorer: packing.PackingScorer | tidy.TidyScorer = packing.PackingScorer(
+                episode, catalog=catalog, hold_s=packing_cfg.hold_s
             )
         else:
             assert tidy_cfg is not None
@@ -185,7 +185,7 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument(
         "--task",
         required=True,
-        choices=("order_kitting", "sort_and_tidy"),
+        choices=("order_packing", "sort_and_tidy"),
         help="Task to evaluate.",
     )
     parser.add_argument("--n", type=int, default=50, help="Number of episodes (default: 50).")

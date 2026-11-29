@@ -1,4 +1,4 @@
-"""Order kitting task: generator and scorer."""
+"""Order packing task: generator and scorer."""
 
 from __future__ import annotations
 
@@ -16,12 +16,12 @@ from robot_agent.tasks.episode import Episode
 from robot_agent.tasks.layout import ContainerSlot, place_containers, place_objects
 from robot_agent.tasks.rules import HoldTimer, container_moved, in_container, resting
 
-DEFAULT_KITTING_CONFIG = Path("configs/tasks/order_kitting.yaml")
+DEFAULT_PACKING_CONFIG = Path("configs/tasks/order_packing.yaml")
 
 
 @dataclass(frozen=True)
-class KittingConfig:
-    """Configuration for the order-kitting task."""
+class PackingConfig:
+    """Configuration for the order-packing task."""
 
     n_targets: tuple[int, int]
     n_distractors: tuple[int, int]
@@ -32,8 +32,8 @@ class KittingConfig:
 
 
 @dataclass(frozen=True)
-class KittingResult:
-    """Live or final score for an order-kitting episode."""
+class PackingResult:
+    """Live or final score for an order-packing episode."""
 
     success: bool
     items_correct: int
@@ -57,9 +57,9 @@ def _check_keys(raw: Any, required: set[str], section: str) -> dict[str, Any]:
     return raw
 
 
-def load_kitting_config(path: str | Path | None = None) -> KittingConfig:
-    """Load and validate an order-kitting task YAML config."""
-    cfg_path = resolve_path(DEFAULT_KITTING_CONFIG if path is None else path)
+def load_packing_config(path: str | Path | None = None) -> PackingConfig:
+    """Load and validate an order-packing task YAML config."""
+    cfg_path = resolve_path(DEFAULT_PACKING_CONFIG if path is None else path)
     raw = yaml.safe_load(cfg_path.read_text(encoding="utf-8"))
     root = _check_keys(
         raw,
@@ -89,7 +89,7 @@ def load_kitting_config(path: str | Path | None = None) -> KittingConfig:
         )
 
     tl = _check_keys(root["time_limit_s"], {"base", "per_item"}, "time_limit_s")
-    return KittingConfig(
+    return PackingConfig(
         n_targets=(int(nt[0]), int(nt[1])),
         n_distractors=(int(nd[0]), int(nd[1])),
         container_slots=slots,
@@ -109,11 +109,11 @@ def _format_item_list(names: list[str]) -> str:
 def generate(
     seed: int,
     catalog: Catalog | None = None,
-    task_cfg: KittingConfig | None = None,
+    task_cfg: PackingConfig | None = None,
 ) -> Episode:
-    """Deterministically generate one order-kitting episode from ``seed``."""
+    """Deterministically generate one order-packing episode from ``seed``."""
     cat = load_catalog() if catalog is None else catalog
-    cfg = load_kitting_config() if task_cfg is None else task_cfg
+    cfg = load_packing_config() if task_cfg is None else task_cfg
     rng = random.Random(seed)
 
     all_names = sorted(cat.objects.keys())
@@ -145,7 +145,7 @@ def generate(
     time_limit_s = cfg.time_limit_base + cfg.time_limit_per_item * len(targets)
 
     return Episode(
-        task="order_kitting",
+        task="order_packing",
         seed=seed,
         instruction=instruction,
         items=containers + objects,
@@ -162,10 +162,10 @@ def score(
     catalog: Catalog | None = None,
     timer: HoldTimer | None = None,
     hold_s: float = 2.0,
-) -> KittingResult:
-    """Score an order-kitting episode at simulated time ``t``."""
+) -> PackingResult:
+    """Score an order-packing episode at simulated time ``t``."""
     if not isinstance(episode.targets, list):
-        raise TypeError("Order-kitting episode.targets must be a list of object names")
+        raise TypeError("Order-packing episode.targets must be a list of object names")
 
     cat = load_catalog() if catalog is None else catalog
     target_set = set(episode.targets)
@@ -195,7 +195,7 @@ def score(
         success = condition and t >= hold_s
 
     done = success or (t >= episode.time_limit_s)
-    return KittingResult(
+    return PackingResult(
         success=success,
         items_correct=items_correct,
         wrong_items=wrong_items,
@@ -206,7 +206,7 @@ def score(
     )
 
 
-class KittingScorer:
+class PackingScorer:
     """Stateful wrapper around ``score`` that manages the continuous ``HoldTimer``."""
 
     def __init__(
@@ -223,6 +223,6 @@ class KittingScorer:
         """Reset the continuous hold timer."""
         self.timer.reset()
 
-    def score(self, state: PrivilegedState, t: float) -> KittingResult:
+    def score(self, state: PrivilegedState, t: float) -> PackingResult:
         """Evaluate the episode at simulated time ``t``."""
         return score(self.episode, state, t, catalog=self.catalog, timer=self.timer)

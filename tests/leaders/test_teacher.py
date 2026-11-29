@@ -1,4 +1,4 @@
-"""Tests for the privileged teacher solving order-kitting and sort-and-tidy episodes."""
+"""Tests for the privileged teacher solving order-packing and sort-and-tidy episodes."""
 
 import mujoco
 import numpy as np
@@ -8,7 +8,7 @@ from robot_agent.sim.config import load_scene_config
 from robot_agent.sim.follower import SimFollower
 from robot_agent.sim.objects import load_catalog
 from robot_agent.sim.state import PrivilegedState
-from robot_agent.tasks import kitting, tidy
+from robot_agent.tasks import packing, tidy
 
 
 class _DummyRenderer:
@@ -20,10 +20,10 @@ def _run_episode(task: str, seed: int) -> tuple[bool, float, dict[str, str]]:
     scene_cfg = load_scene_config()
     catalog = load_catalog()
     teacher_cfg = load_teacher_config()
-    if task == "order_kitting":
-        task_cfg = kitting.load_kitting_config()
-        episode = kitting.generate(seed, catalog=catalog, task_cfg=task_cfg)
-        scorer: kitting.KittingScorer | tidy.TidyScorer = kitting.KittingScorer(
+    if task == "order_packing":
+        task_cfg = packing.load_packing_config()
+        episode = packing.generate(seed, catalog=catalog, task_cfg=task_cfg)
+        scorer: packing.PackingScorer | tidy.TidyScorer = packing.PackingScorer(
             episode, catalog=catalog, hold_s=task_cfg.hold_s
         )
     else:
@@ -60,9 +60,9 @@ def _run_episode(task: str, seed: int) -> tuple[bool, float, dict[str, str]]:
     return result.success, result.elapsed_s, teacher.skipped
 
 
-def test_teacher_solves_order_kitting_seed_3() -> None:
-    success, elapsed_s, skipped = _run_episode("order_kitting", seed=3)
-    assert success is True, f"Failed order_kitting seed 3: skipped={skipped}"
+def test_teacher_solves_order_packing_seed_3() -> None:
+    success, elapsed_s, skipped = _run_episode("order_packing", seed=3)
+    assert success is True, f"Failed order_packing seed 3: skipped={skipped}"
     assert elapsed_s < 50.0
 
 
@@ -73,6 +73,6 @@ def test_teacher_solves_sort_and_tidy_seed_3() -> None:
 
 
 def test_teacher_is_deterministic_for_same_seed() -> None:
-    res_a = _run_episode("order_kitting", seed=3)
-    res_b = _run_episode("order_kitting", seed=3)
+    res_a = _run_episode("order_packing", seed=3)
+    res_b = _run_episode("order_packing", seed=3)
     assert res_a == res_b

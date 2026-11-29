@@ -161,5 +161,5 @@ def test_deepseek_smolvla_orchestrator_replans_on_cadence() -> None:
 def test_run_task_smolvla_missing_extra_exits_cleanly() -> None:
     if smolvla_available():
         pytest.skip("vla extra is installed in this environment")
-    rc = run_episode_cli(["--task", "order_kitting", "--seed", "3", "--leader", "smolvla"])
+    rc = run_episode_cli(["--task", "order_packing", "--seed", "3", "--leader", "smolvla"])
     assert rc == 1

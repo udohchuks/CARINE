@@ -7,7 +7,7 @@ from pathlib import Path
 
 from robot_agent.sim.config import resolve_path
 from robot_agent.sim.objects import load_catalog
-from robot_agent.tasks import kitting, tidy
+from robot_agent.tasks import packing, tidy
 from robot_agent.tasks.episode import write_jsonl
 
 _HELP_EPILOG = (
@@ -25,7 +25,7 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument(
         "--task",
         required=True,
-        choices=("order_kitting", "sort_and_tidy"),
+        choices=("order_packing", "sort_and_tidy"),
         help="Task to generate episodes for.",
     )
     parser.add_argument(
@@ -53,10 +53,10 @@ def main(argv: list[str] | None = None) -> None:
     args = parser.parse_args(argv)
 
     catalog = load_catalog(args.catalog)
-    if args.task == "order_kitting":
-        task_cfg = kitting.load_kitting_config()
+    if args.task == "order_packing":
+        task_cfg = packing.load_packing_config()
         episodes = [
-            kitting.generate(seed, catalog=catalog, task_cfg=task_cfg)
+            packing.generate(seed, catalog=catalog, task_cfg=task_cfg)
             for seed in range(args.seed_start, args.seed_start + args.n)
         ]
     else:
