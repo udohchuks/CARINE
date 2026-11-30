@@ -70,6 +70,7 @@ class TeacherMotionConfig:
     gripper_open_cmd: float
     close_wait_s: float
     release_wait_s: float
+    back_off_rise_m: float
 
 
 @dataclass(frozen=True)
@@ -113,6 +114,7 @@ class TeacherRetryConfig:
     replan_move_threshold_m: float
     pre_descend_move_limit_m: float
     escaped_jaws_limit_m: float
+    arrival_tol_m: float
 
 
 @dataclass(frozen=True)
@@ -215,6 +217,7 @@ def load_teacher_config(path: str | Path | None = None) -> TeacherConfig:
             "gripper_open_cmd",
             "close_wait_s",
             "release_wait_s",
+            "back_off_rise_m",
         },
         "motion",
     )
@@ -241,6 +244,7 @@ def load_teacher_config(path: str | Path | None = None) -> TeacherConfig:
         gripper_open_cmd=float(m_raw["gripper_open_cmd"]),
         close_wait_s=float(m_raw["close_wait_s"]),
         release_wait_s=float(m_raw["release_wait_s"]),
+        back_off_rise_m=float(m_raw["back_off_rise_m"]),
     )
 
     g_raw = _check_keys(
@@ -315,6 +319,7 @@ def load_teacher_config(path: str | Path | None = None) -> TeacherConfig:
             "replan_move_threshold_m",
             "pre_descend_move_limit_m",
             "escaped_jaws_limit_m",
+            "arrival_tol_m",
         },
         "retries",
     )
@@ -323,6 +328,7 @@ def load_teacher_config(path: str | Path | None = None) -> TeacherConfig:
         replan_move_threshold_m=float(r_raw["replan_move_threshold_m"]),
         pre_descend_move_limit_m=float(r_raw["pre_descend_move_limit_m"]),
         escaped_jaws_limit_m=float(r_raw["escaped_jaws_limit_m"]),
+        arrival_tol_m=float(r_raw["arrival_tol_m"]),
     )
     return TeacherConfig(
         ik=ik_cfg,
@@ -389,6 +395,23 @@ def _gripper_cmd_for_width(
     return float(max(min_open_cmd, min(100.0, cmd)))
 
 
+def retry_grasp_order(pairs: list[tuple[float, float]], attempt: int) -> list[tuple[float, float]]:
+    """Order the (yaw, width) grasp candidates for a retry so each attempt changes something.
+
+    Attempt 0 keeps the order. Odd attempts flip the grasp (yaw + pi), so the fixed jaw sits
+    on the other side of the object; even attempts start from the next candidate yaw.
+    Example with candidates [a, b]: attempt 0 -> [a, b], 1 -> [a+pi, b+pi], 2 -> [b, a],
+    3 -> [b+pi, a+pi]. With a single candidate only two grasps exist, so attempt 2 repeats 0.
+    """
+    if attempt <= 0 or not pairs:
+        return list(pairs)
+    k = (attempt // 2) % len(pairs)
+    out = pairs[k:] + pairs[:k]
+    if attempt % 2 == 1:
+        out = [(y + math.pi, w) for y, w in out]
+    return out
+
+
 class PrivilegedTeacher:
     """State-machine leader that picks and places every target using ``PrivilegedState``."""
 
@@ -446,7 +469,9 @@ class PrivilegedTeacher:
     def reset(self) -> None:
         """Reset the teacher state machine to the beginning of the episode."""
         self._remaining: dict[str, str] = dict(self._all_targets)
-        self._slot_counts: dict[str, int] = {}
+        self._failed_slots: dict[str, set[int]] = {}
+        self._requeues: dict[str, int] = {}
+        self._slot_choice: tuple[str, int] | None = None
         self._retries: dict[str, int] = {}
         self.skipped = {}
 
@@ -459,6 +484,7 @@ class PrivilegedTeacher:
         self._grasp_width: float = 0.02
         self._open_cmd: float = self.cfg.motion.gripper_open_cmd
         self._release_open_cmd: float = self.cfg.motion.gripper_open_cmd
+        self._descend_z: float | None = None
         self._waypoint_next: dict[str, float] | None = None
         self._current_cmd: dict[str, float] = dict(self.scene_cfg.home_pose)
         self._move: JointMove | None = None
@@ -473,6 +499,16 @@ class PrivilegedTeacher:
     def finished(self) -> bool:
         """Return True once all objects have been processed and the arm is back at home."""
         return self._phase == "done"
+
+    @property
+    def current_object(self) -> str | None:
+        """Object the teacher is handling now, or None (idle, going home, done)."""
+        return self._current_obj
+
+    @property
+    def retry_count(self) -> int:
+        """Retries so far for the current object (0 on the first attempt)."""
+        return self._retries.get(self._current_obj, 0) if self._current_obj else 0
 
     def _emit_phase(self, t: float, obj: str, phase: str) -> None:
         if self._on_phase is not None:
@@ -696,7 +732,36 @@ class PrivilegedTeacher:
             self._skip_current(t, reason)
             return
         self._emit_phase(t, obj, f"retry {count} ({reason})")
-        self._plan_approach(t)
+        self._plan_back_off(t)
+
+    def _plan_back_off(self, t: float) -> None:
+        """Before a retry: open the gripper and rise straight up, then approach again.
+
+        Without this the retry jumps straight into a new approach, which no single
+        instruction ("Back off.") could describe in the training data.
+        """
+        assert self._current_obj is not None
+        obj = self._current_obj
+        table_z = float(self.state.body_pose("base")[0][2])
+        grip_pos, _ = self.state.gripper_pose()
+        rise_h = max(
+            float(grip_pos[2]) - table_z + self.cfg.motion.back_off_rise_m,
+            self.cfg.motion.fallback_carry_height_m,
+        )
+        res = self._solve_with_carry_fallback(
+            (float(grip_pos[0]), float(grip_pos[1])),
+            self._grasp_yaw,
+            table_z,
+            height=rise_h,
+            allow_flip=False,
+            allow_lower_fallback=True,
+        )
+        if not res.ok:
+            self._plan_approach(t)
+            return
+        self._phase = "back_off"
+        self._emit_phase(t, obj, "back_off")
+        self._start_move(self._pose_from_arm_q(res.q, self._open_cmd), t)
 
     def _plan_next_or_home(self, t: float) -> None:
         nxt = self._select_next_object()
@@ -799,8 +864,13 @@ class PrivilegedTeacher:
     def _plan_approach(self, t: float) -> None:
         assert self._current_obj is not None
         obj = self._current_obj
+        # Every new attempt picks its placement slot afresh from the current box contents.
+        self._slot_choice = None
         obj_pos, obj_quat = self.state.body_pose(obj)
         yaw_width_pairs = self._candidate_yaws_for_obj(obj, obj_quat)
+        # A retry must change something: start from another candidate yaw, and on odd
+        # attempts flip the grasp so the fixed jaw sits on the other side of the object.
+        yaw_width_pairs = retry_grasp_order(yaw_width_pairs, self._retries.get(obj, 0))
 
         table_z = float(self.state.body_pose("base")[0][2])
         obj_top_h = 2.0 * self._live_half_height(obj)
@@ -850,7 +920,7 @@ class PrivilegedTeacher:
                 pref_yaw,
                 cand_w,
                 allow_flip=allow_flip,
-                ignore_obj=obj,
+                ignore_obj=None,
                 gripper_cmd=open_cmd,
             )
             if not app_res.ok or a_pen > pen_tol or (is_tall and self.ik.site_z_for(app_res.q) < min_tall_site_z):
@@ -860,7 +930,7 @@ class PrivilegedTeacher:
                     pref_yaw,
                     cand_w,
                     allow_flip=allow_flip,
-                    ignore_obj=obj,
+                    ignore_obj=None,
                     gripper_cmd=open_cmd,
                 )
                 if is_tall and (not app_res.ok or self.ik.site_z_for(app_res.q) < min_tall_site_z):
@@ -871,7 +941,7 @@ class PrivilegedTeacher:
                             pref_yaw,
                             cand_w,
                             allow_flip=True,
-                            ignore_obj=obj,
+                            ignore_obj=None,
                             gripper_cmd=open_cmd,
                             tilt_cost_override=self.cfg.ik.tall_approach_tilt_cost,
                             max_tilt_override=self.cfg.ik.tall_approach_tilt_deg,
@@ -970,9 +1040,10 @@ class PrivilegedTeacher:
                 res, chosen_yaw, pen = res2, yaw2, pen2
 
         if not res.ok and res.pos_err_m > self.cfg.retries.replan_move_threshold_m:
-            self._skip_current(t, f"descend IK failed (err={res.pos_err_m:.3f}m)")
+            self._retry_or_skip(t, f"descend IK failed (err={res.pos_err_m:.3f}m)")
             return
         self._grasp_yaw = chosen_yaw
+        self._descend_z = grasp_z
 
         self._planned_obj_pos = obj_pos.copy()
         self._phase = "descend"
@@ -981,6 +1052,14 @@ class PrivilegedTeacher:
 
     def _plan_close(self, t: float) -> None:
         assert self._current_obj is not None
+        # Close only once the gripper has actually reached grasp height. A finger resting on a
+        # neighbour or on the object top leaves it high, and closing there grabs air.
+        if self._descend_z is not None:
+            grip_pos, _ = self.state.gripper_pose()
+            high_by = float(grip_pos[2]) - self._descend_z
+            if high_by > self.cfg.retries.arrival_tol_m:
+                self._retry_or_skip(t, f"blocked above grasp height ({high_by:.3f}m)")
+                return
         target = dict(self._current_cmd)
         target["gripper.pos"] = self.cfg.motion.gripper_close_cmd
         self._phase = "close"
@@ -996,6 +1075,11 @@ class PrivilegedTeacher:
         grip_pos, _ = self.state.gripper_pose()
         if float(np.linalg.norm(obj_pos[:2] - grip_pos[:2])) > self.cfg.retries.escaped_jaws_limit_m:
             self._retry_or_skip(t, "object escaped jaws before lift")
+            return
+        # Empty grasp: the jaws closed but are not pressing the object. Back off at once
+        # instead of lifting and carrying nothing (as a person would on feeling an empty grip).
+        if not self.state.held_between_jaws(obj):
+            self._retry_or_skip(t, "empty grasp")
             return
 
         table_z = float(self.state.body_pose("base")[0][2])
@@ -1022,6 +1106,52 @@ class PrivilegedTeacher:
         lifted = float(obj_pos[2]) > rest_z + self.cfg.placement.in_gripper_min_lift_m
         near_gripper = float(np.linalg.norm(obj_pos - grip_pos)) < self.cfg.placement.in_gripper_max_dist_m
         return lifted and near_gripper
+
+    def _current_slot_index(self, container: str, obj: str) -> int:
+        """Return this attempt's placement slot, choosing it once per attempt."""
+        if self._slot_choice is None or self._slot_choice[0] != obj:
+            self._slot_choice = (obj, self._choose_slot_index(container, obj))
+        return self._slot_choice[1]
+
+    def _choose_slot_index(self, container: str, obj: str) -> int:
+        """Pick the slot with the most free space around it (privileged: reads packed items).
+
+        Slots are ranked by: not already missed by this object, object footprint fits
+        inside the cavity, then largest clearance to items already packed. This keeps
+        later items from landing on top of earlier ones (e.g. the 51 mm foam brick).
+        """
+        slots = self.cfg.placement.container_slots
+        cont_spec = self.catalog.containers[container]
+        ix, iy, _ = cont_spec.inner_size
+        c_pos, c_quat = self.state.body_pose(container)
+        rot = np.empty(9, dtype=np.float64)
+        mujoco.mju_quat2Mat(rot, c_quat)
+        rot_m = rot.reshape(3, 3)
+        r_obj = self.catalog.objects[obj].footprint_radius()
+
+        packed: list[tuple[np.ndarray, float]] = []
+        for other in self._free_body_qadr:
+            if other == obj or other not in self.catalog.objects:
+                continue
+            if in_container(self.state, other, container, self.catalog):
+                op, _ = self.state.body_pose(other)
+                packed.append((op[:2].copy(), self.catalog.objects[other].footprint_radius()))
+
+        missed = self._failed_slots.get(obj, set())
+        best_idx = 0
+        best_key: tuple[bool, bool, float] | None = None
+        for idx, (dx, dy) in enumerate(slots):
+            fits = abs(dx) + r_obj <= ix / 2.0 and abs(dy) + r_obj <= iy / 2.0
+            world_xy = c_pos[:2] + (rot_m @ np.array([dx, dy, 0.0], dtype=np.float64))[:2]
+            clearance = min(
+                (float(np.linalg.norm(world_xy - p_xy)) - r_p - r_obj for p_xy, r_p in packed),
+                default=math.inf,
+            )
+            key = (idx not in missed, fits, clearance)
+            if best_key is None or key > best_key:
+                best_key = key
+                best_idx = idx
+        return best_idx
 
     def _slot_world_xy_and_yaw(
         self,
@@ -1055,9 +1185,8 @@ class PrivilegedTeacher:
                 base_yaw += math.pi
             place_yaw = base_yaw
         else:
-            slot_idx = self._slot_counts.get(container, 0)
-            slots = self.cfg.placement.container_slots
-            dx, dy = slots[slot_idx % len(slots)]
+            slot_idx = self._current_slot_index(container, obj)
+            dx, dy = self.cfg.placement.container_slots[slot_idx]
             place_yaw = ref_yaw
 
         world_offset = rot_m @ np.array([dx, dy, 0.0], dtype=np.float64)
@@ -1129,14 +1258,15 @@ class PrivilegedTeacher:
         res, chosen_yaw = chosen
         self._place_yaw = chosen_yaw
         target_pose = self._pose_from_arm_q(res.q, self.cfg.motion.gripper_close_cmd)
-        if self._path_env_collision(self._current_cmd, target_pose, ignore_bodies={obj}) > self.cfg.collision.env_pen_tol_m:
-            via_pose = self._make_high_transit_pose(target_pose)
-            if via_pose is not None:
-                self._phase = "transfer_via"
-                self._waypoint_next = target_pose
-                self._emit_phase(t, obj, "transfer_via")
-                self._start_move(via_pose, t)
-                return
+        # The path check cannot see the carried object, so the carry always goes over a high
+        # waypoint. It moves directly only when the arm is already close to that waypoint.
+        via_pose = self._make_high_transit_pose(target_pose)
+        if via_pose is not None:
+            self._phase = "transfer_via"
+            self._waypoint_next = target_pose
+            self._emit_phase(t, obj, "transfer_via")
+            self._start_move(via_pose, t)
+            return
 
         self._phase = "transfer"
         self._emit_phase(t, obj, "transfer")
@@ -1276,12 +1406,26 @@ class PrivilegedTeacher:
         obj = self._current_obj
         cont = self._current_container
         if in_container(self.state, obj, cont, self.catalog):
-            self._slot_counts[cont] = self._slot_counts.get(cont, 0) + 1
             self._remaining.pop(obj, None)
+            # Placing can knock an earlier item out of the box. If so, queue it again.
+            for other, other_cont in self._all_targets.items():
+                if other == obj or other in self._remaining or other in self.skipped:
+                    continue
+                if not in_container(self.state, other, other_cont, self.catalog):
+                    count = self._requeues.get(other, 0) + 1
+                    self._requeues[other] = count
+                    if count > self.cfg.retries.max_retries_per_object:
+                        self.skipped[other] = "left the box too often"
+                        continue
+                    self._remaining[other] = other_cont
+                    self._emit_phase(t, other, "re-queued (left the box)")
             self._current_obj = None
             self._current_container = None
             self._plan_next_or_home(t)
         else:
+            # Do not reuse a slot this object just missed; the retry picks another one.
+            if self._slot_choice is not None and self._slot_choice[0] == obj:
+                self._failed_slots.setdefault(obj, set()).add(self._slot_choice[1])
             self._retry_or_skip(t, "object missed container after release")
 
     def _advance_phase(self, t: float) -> None:
@@ -1317,6 +1461,8 @@ class PrivilegedTeacher:
             self._plan_retreat(t)
         elif self._phase == "retreat":
             self._finish_or_retry_object(t)
+        elif self._phase == "back_off":
+            self._plan_approach(t)
         elif self._phase == "home":
             self._phase = "done"
             self._move = None

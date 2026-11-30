@@ -103,6 +103,24 @@ class SimFollower:
             obs[cam_name] = self._renderer.render(self.data, cam_name)
         return obs
 
+    def joint_observation(self) -> dict[str, float]:
+        """The six joint positions (LeRobot units) without rendering any camera."""
+        return to_lerobot(self.data.qpos[self._qpos_adr], self._gripper_range)
+
+    def gripper_signals(self) -> dict[str, float]:
+        """Gripper servo signals, as on the real SO-101 (no simulator object state).
+
+        ``cmd`` and ``actual`` are the commanded and measured jaw positions in LeRobot
+        units (0-100); ``force`` is the actuator force, the sim stand-in for the servo's
+        load reading. An object held between the jaws stops ``actual`` short of ``cmd``
+        and keeps ``force`` high; an empty grasp lets ``actual`` reach ``cmd``.
+        """
+        g = JOINT_NAMES.index("gripper")
+        cmd = to_lerobot(self.data.ctrl[self._act_ids], self._gripper_range)["gripper.pos"]
+        actual = to_lerobot(self.data.qpos[self._qpos_adr], self._gripper_range)["gripper.pos"]
+        force = float(self.data.actuator_force[self._act_ids[g]])
+        return {"cmd": float(cmd), "actual": float(actual), "force": force}
+
     def close(self) -> None:
         """Close the renderer if this follower created it."""
         if self._owns_renderer and self._renderer is not None and hasattr(self._renderer, "close"):

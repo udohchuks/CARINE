@@ -20,7 +20,9 @@ view-task = "robot_agent.tools.view_task:main"
 teacher-eval = "robot_agent.tools.teacher_eval:main"
 check-render = "robot_agent.tools.check_render:main"
 run-task = "robot_agent.tools.run_task:main"
-collect-demos = "robot_agent.tools.collect_demos:main"
+collect-raw = "robot_agent.tools.collect_raw:main"
+audit-labels = "robot_agent.tools.audit_labels:main"
+export-dataset = "robot_agent.tools.export_dataset:main"
 
 [build-system]
 requires = ["hatchling"]

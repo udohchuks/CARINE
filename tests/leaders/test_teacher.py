@@ -76,3 +76,16 @@ def test_teacher_is_deterministic_for_same_seed() -> None:
     res_a = _run_episode("order_packing", seed=3)
     res_b = _run_episode("order_packing", seed=3)
     assert res_a == res_b
+
+
+def test_retry_grasp_order_changes_every_attempt() -> None:
+    import math
+
+    from robot_agent.leaders.teacher import retry_grasp_order
+
+    pairs = [(0.0, 0.03), (1.0, 0.05)]
+    assert retry_grasp_order(pairs, 0) == pairs
+    assert retry_grasp_order(pairs, 1) == [(math.pi, 0.03), (1.0 + math.pi, 0.05)]
+    assert retry_grasp_order(pairs, 2) == [(1.0, 0.05), (0.0, 0.03)]
+    assert retry_grasp_order(pairs, 3) == [(1.0 + math.pi, 0.05), (math.pi, 0.03)]
+    assert retry_grasp_order([], 2) == []

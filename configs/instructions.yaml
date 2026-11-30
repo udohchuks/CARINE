@@ -1,0 +1,31 @@
+# Shared instruction menu.
+# The data labeller and the runtime harness both read this file, so the words the VLA
+# trains on are exactly the words System 2 is allowed to send.
+
+prompt:
+  task_only: "Task: {task}"
+  task_and_step: "Task: {task} Step: {step}"
+
+# Object-level step: one pick-and-place of one named object.
+object_step: "Pick up the {obj} and place it into the box."
+
+# Action-level steps, keyed by the teacher phase they cover.
+action_steps:
+  approach_via: "Move above the {obj}."
+  approach: "Move above the {obj}."
+  descend: "Lower to the {obj}."
+  close: "Close the gripper."
+  lift: "Lift."
+  transfer_via: "Move over the box."
+  transfer: "Move over the box."
+  lower: "Lower into the box."
+  release: "Open the gripper."
+  retreat: "Back off."
+  back_off: "Back off."
+  home: "Go home."
+
+# Phases that belong to the object currently being handled (object-level label applies).
+object_phases: [approach_via, approach, descend, close, lift, transfer_via, transfer, lower, release, retreat, back_off]
+
+# Phase whose object-level label is its own action step (no object is being handled).
+home_phase: home

@@ -19,7 +19,7 @@ motion:
   min_duration_s: 0.35                 # minimum duration (s) for any trajectory segment
   carry_height_m: 0.09                 # nominal gripperframe height above table during carry/retreat
   fallback_carry_height_m: 0.06        # lower carry height (m) for close-in lift away from containers
-  min_grasp_height_m: 0.0085           # lowest gripperframe height (m) above table so jaws clear table
+  min_grasp_height_m: 0.0072           # lowest gripperframe height (m) above table so jaws clear table
   max_grasp_height_m: 0.030            # grasp height cap (m) above table so tall items are gripped low
   approach_clearance_m: 0.025          # clearance (m) above object top for primary approach
   approach_fallback_clearance_m: 0.015 # clearance (m) above object top for fallback approach
@@ -37,23 +37,29 @@ motion:
   gripper_open_cmd: 80.0               # default wide LeRobot gripper open command
   close_wait_s: 0.7                    # dwell duration (s) while gripper servo builds clamping force
   release_wait_s: 0.4                  # dwell duration (s) while gripper opens to release object
+  back_off_rise_m: 0.05               # before a retry: open the gripper and rise this far (m) straight up
 
 gripper:
   jaw_min_m: 0.004                     # effective jaw opening (m) at gripper command 0
   jaw_max_m: 0.128                     # effective jaw opening (m) at gripper command 100
   fixed_jaw_offset_m: 0.019            # fixed jaw face offset (m) behind gripperframe along local -Z
   jaw_pad_z_offset_m: 0.002            # flat gripper pad center offset (m) relative to gripperframe
-  fixed_jaw_clearance_m: 0.006         # target clearance (m) from object to fixed jaw when open
+  fixed_jaw_clearance_m: 0.011         # target clearance (m) from object to fixed jaw when open
 
 placement:
-  # 2x3 slot offsets [x, y] (m) inside the 14 x 12 cm container inner cavity
+  # Candidate slot offsets [x, y] (m) inside the 14 x 12 cm container inner cavity.
+  # The teacher picks the slot with the most free space (corners first, then edges, then centre);
+  # objects are ~5 cm wide, so slots sit near the walls to avoid stacking.
   container_slots:
-    - [-0.016, -0.012]
-    - [0.016, -0.012]
-    - [-0.016, 0.012]
-    - [0.016, 0.012]
+    - [-0.034, -0.028]
+    - [0.034, -0.028]
+    - [-0.034, 0.028]
+    - [0.034, 0.028]
+    - [0.0, -0.028]
+    - [0.0, 0.028]
+    - [-0.034, 0.0]
+    - [0.034, 0.0]
     - [0.0, 0.0]
-    - [0.0, -0.012]
   long_object_length_m: 0.10           # horizontal cylinders >= this length align on container diagonal
   alt_box_max_width_m: 0.055           # boxes with long side <= this can try a 90-deg rotated grasp
   in_gripper_min_lift_m: 0.02          # minimum height gain (m) above resting z to confirm lift
@@ -71,3 +77,4 @@ retries:
   replan_move_threshold_m: 0.01        # configured object-shift threshold (m)
   pre_descend_move_limit_m: 0.025      # abort descend if object moved further than this (m) after approach
   escaped_jaws_limit_m: 0.045          # abort lift if object XY drifted further than this (m) from gripper
+  arrival_tol_m: 0.006                 # retry instead of closing if the gripper stopped this far (m) above grasp height

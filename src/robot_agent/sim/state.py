@@ -80,6 +80,33 @@ class PrivilegedState:
                     return True
         return False
 
+    def held_between_jaws(
+        self,
+        name: str,
+        fixed_jaw: str = "gripper",
+        moving_jaw: str = "moving_jaw_so101_v1",
+        force_threshold_n: float = 0.05,
+    ) -> bool:
+        """Return True if ``name`` is pressed by both the fixed and the moving jaw.
+
+        This is the privileged "in gripper" truth used for labels: contact with both jaw
+        bodies above a small normal force. An object resting in the box near an open
+        gripper does not count.
+        """
+        body_id = self._body_id(name)
+        jaws = {self._body_id(fixed_jaw): False, self._body_id(moving_jaw): False}
+        wrench = np.zeros(6, dtype=np.float64)
+        for i in range(self._data.ncon):
+            con = self._data.contact[i]
+            b1 = int(self._model.geom_bodyid[con.geom1])
+            b2 = int(self._model.geom_bodyid[con.geom2])
+            other = b2 if b1 == body_id else (b1 if b2 == body_id else None)
+            if other in jaws:
+                mujoco.mj_contactForce(self._model, self._data, i, wrench)
+                if abs(float(wrench[0])) > force_threshold_n:
+                    jaws[other] = True
+        return all(jaws.values())
+
     def gripper_pose(self) -> tuple[np.ndarray, np.ndarray]:
         """Return a copy of the world ``(pos, quat)`` for the gripper tip frame.
 
