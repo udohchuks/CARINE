@@ -57,6 +57,18 @@ def export_cli(argv: list[str] | None = None) -> int:
     parser.add_argument("--split", choices=("train", "val", "test"), default="train")
     parser.add_argument("--repo-id", default="local/so101_order_packing_steps")
     parser.add_argument("--plan-only", action="store_true", help="Plan and check, do not write the dataset.")
+    parser.add_argument(
+        "--vcodec",
+        default="libsvtav1",
+        help="Video codec for the dataset (LeRobot default libsvtav1; h264 encodes much faster).",
+    )
+    parser.add_argument("--preset", default=None, help="Codec speed preset (e.g. 'veryfast' for h264).")
+    parser.add_argument(
+        "--streaming",
+        action="store_true",
+        help="Encode while frames are added instead of writing PNGs first (faster).",
+    )
+    parser.add_argument("--encoder-threads", type=int, default=None)
     parser.add_argument("--skip-replay", action="store_true", help="Skip the (slow) replay check.")
     parser.add_argument("--min-frames", type=int, default=8)
     args = parser.parse_args(argv)
@@ -106,6 +118,7 @@ def export_cli(argv: list[str] | None = None) -> int:
         return 0
 
     try:
+        from lerobot.configs.video import RGBEncoderConfig
         from lerobot.datasets.lerobot_dataset import LeRobotDataset
     except ImportError:
         print("LeRobot is not installed. Install the 'vla' extra.", file=sys.stderr)
@@ -140,6 +153,9 @@ def export_cli(argv: list[str] | None = None) -> int:
         robot_type="so101_follower",
         features=_features(size),
         use_videos=True,
+        rgb_encoder=RGBEncoderConfig(vcodec=args.vcodec, preset=args.preset),
+        streaming_encoding=args.streaming,
+        encoder_threads=args.encoder_threads,
     )
     by_dir = {r.run_dir: r for r in runs}
     for k, ep in enumerate(episodes):
