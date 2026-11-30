@@ -69,6 +69,7 @@ def export_cli(argv: list[str] | None = None) -> int:
         help="Encode while frames are added instead of writing PNGs first (faster).",
     )
     parser.add_argument("--encoder-threads", type=int, default=None)
+    parser.add_argument("--chunk-frames", type=int, default=150, help="Frames decoded at once (bounds memory).")
     parser.add_argument("--skip-replay", action="store_true", help="Skip the (slow) replay check.")
     parser.add_argument("--min-frames", type=int, default=8)
     args = parser.parse_args(argv)
@@ -160,20 +161,25 @@ def export_cli(argv: list[str] | None = None) -> int:
     by_dir = {r.run_dir: r for r in runs}
     for k, ep in enumerate(episodes):
         run = by_dir[ep.run_dir]
-        scene = read_frames(run.run_dir / "scene.mp4", ep.start, ep.length, size, fps)
-        wrist = read_frames(run.run_dir / "wrist.mp4", ep.start, ep.length, size, fps)
         state = run.frames["state"]
         action = run.frames["action_label"]
-        for j, i in enumerate(range(ep.start, ep.end + 1)):
-            dataset.add_frame(
-                {
-                    "observation.state": state[i].astype(np.float32),
-                    "action": action[i].astype(np.float32),
-                    "observation.images.scene": scene[j],
-                    "observation.images.wrist": wrist[j],
-                    "task": ep.prompt,
-                }
-            )
+        # Decode in chunks so a long episode never holds all its frames in memory at once.
+        for c0 in range(ep.start, ep.end + 1, args.chunk_frames):
+            n = min(args.chunk_frames, ep.end + 1 - c0)
+            scene = read_frames(run.run_dir / "scene.mp4", c0, n, size, fps)
+            wrist = read_frames(run.run_dir / "wrist.mp4", c0, n, size, fps)
+            for j in range(n):
+                i = c0 + j
+                dataset.add_frame(
+                    {
+                        "observation.state": state[i].astype(np.float32),
+                        "action": action[i].astype(np.float32),
+                        "observation.images.scene": scene[j],
+                        "observation.images.wrist": wrist[j],
+                        "task": ep.prompt,
+                    }
+                )
+            del scene, wrist
         dataset.save_episode()
         print(f"[{k + 1}/{len(episodes)}] copy {ep.copy} seed {ep.seed} {ep.length} frames: {ep.prompt}", flush=True)
     if hasattr(dataset, "finalize"):
