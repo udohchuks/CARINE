@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Carine — Self-Evolving Robotic System</title>
+  <meta
+    name="description"
+    content="Carine: a three-stage self-evolving robotic system where a large AI model builds the simulation, trains the SO-101 robot arm, guides execution with a small VLM + harness, and improves after every deployment."
+  />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Floating Pill Nav -->
+  <div class="nav-wrap">
+    <nav class="nav-pill" aria-label="Primary">
+      <a href="#top" class="brand">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <span>Carine</span>
+      </a>
+      <div class="nav-links">
+        <a href="#loop">How It Evolves</a>
+        <a href="#demos">Demos</a>
+        <a href="#results">Proof</a>
+        <a href="#demos" class="nav-btn">Watch Robot →</a>
+      </div>
+    </nav>
+  </div>
+
+  <main id="top">
+    <!-- Hero -->
+    <section class="hero">
+      <div class="wrap">
+        <div class="hero-top">
+          <div class="hero-kicker">🤖 SO-101 Robot Arm · Self-Evolving Physical AI</div>
+          <h1>
+            A robot that <span class="pop-word">teaches itself</span> to pack.
+          </h1>
+          <p class="hero-sub">
+            A large AI model builds the simulator, trains the robot, and upgrades
+            the whole stack after every run—while a small VLM and safety harness
+            guide the arm live.
+          </p>
+
+          <!-- Playful clickable YCB order chips -->
+          <div class="object-toys" aria-label="Interactive order items">
+            <button class="toy-chip" data-item="pear">🍐 Pear</button>
+            <button class="toy-chip" data-item="strawberry">🍓 Strawberry</button>
+            <button class="toy-chip" data-item="brick">🧱 Foam Brick</button>
+            <button class="toy-chip" data-item="padlock">🔒 Padlock</button>
+            <button class="toy-chip" data-item="peach">🍑 Peach</button>
+          </div>
+          <div class="toy-hint" id="toy-hint">Click items to pack a customer order</div>
+        </div>
+
+        <!-- Instant Comparison Video Stage -->
+        <div class="hero-stage">
+          <div class="stage-bar">
+            <div class="mode-switch" role="tablist" aria-label="Compare robot modes">
+              <button class="mode-btn active" data-mode="guided" role="tab" aria-selected="true">
+                ✨ VLM + Harness Guided
+              </button>
+              <button class="mode-btn" data-mode="alone" role="tab" aria-selected="false">
+                Policy Alone (Baseline)
+              </button>
+            </div>
+            <span class="stage-pill" id="hero-pill">8/8 Gates · 0 Empty Drops · Unseen Scene</span>
+          </div>
+
+          <video
+            id="hero-video"
+            src="assets/videos/demo09_full_stack_s10001.mp4"
+            poster="assets/images/poster_demo09.png"
+            controls
+            autoplay
+            muted
+            loop
+            playsinline
+          ></video>
+
+          <div class="stage-footer">
+            <span id="hero-caption">
+              <strong>Guided on unseen seed 10001:</strong> Small VLM plans each step, wrist camera verifies the target, and servo checks retry missed grasps automatically.
+            </span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Interactive 3-Stage Self-Evolving Loop -->
+    <section id="loop" class="section">
+      <div class="wrap">
+        <div class="section-head">
+          <div class="section-tag">Three-Stage Procedure</div>
+          <h2>Build. Guide. Evolve.</h2>
+          <p>Click any stage—or animate the full self-evolving loop.</p>
+        </div>
+
+        <div class="loop-controls">
+          <button class="play-loop-btn" id="play-loop-btn">▶ Animate the Loop</button>
+        </div>
+
+        <div class="loop-grid" role="tablist" aria-label="Three stages">
+          <button class="loop-card active" data-stage="0" role="tab" aria-selected="true">
+            <span class="loop-num">01</span>
+            <span class="loop-role">System 3 → System 1</span>
+            <h3>Build &amp; Train</h3>
+            <p>Large AI model creates the MuJoCo sim, generates demos, and trains the action policy.</p>
+          </button>
+
+          <button class="loop-card" data-stage="1" role="tab" aria-selected="false">
+            <span class="loop-num">02</span>
+            <span class="loop-role">System 2 + Harness</span>
+            <h3>Watch &amp; Recover</h3>
+            <p>Small VLM plans each step at run time while the harness checks grasps and triggers retries.</p>
+          </button>
+
+          <button class="loop-card" data-stage="2" role="tab" aria-selected="false">
+            <span class="loop-num">03</span>
+            <span class="loop-role">Post-Deployment Loop</span>
+            <h3>Self-Evolve</h3>
+            <p>After each run, System 3 learns from recordings and upgrades data, models, sim, and harness.</p>
+          </button>
+        </div>
+
+        <div class="loop-detail" id="loop-detail" aria-live="polite">
+          <!-- Populated by app.js -->
+        </div>
+      </div>
+    </section>
+
+    <!-- Interactive Demo Arcade -->
+    <section id="demos" class="section">
+      <div class="wrap">
+        <div class="section-head">
+          <div class="section-tag">Interactive Demo Arcade</div>
+          <h2>Watch the Robot Get Smarter</h2>
+          <p>Every video runs on scenes the robot has never seen—with zero simulator cheats.</p>
+        </div>
+
+        <div class="arcade-card">
+          <div class="arcade-tabs" role="tablist" aria-label="Select robot demo">
+            <button class="arcade-tab active" data-demo="demo09" role="tab" aria-selected="true">
+              🏆 Full Stack (Unseen)
+            </button>
+            <button class="arcade-tab" data-demo="demo08" role="tab" aria-selected="false">
+              👁️ Fine-Tuned Vision
+            </button>
+            <button class="arcade-tab" data-demo="demo07" role="tab" aria-selected="false">
+              🧠 Live DeepSeek VLM
+            </button>
+            <button class="arcade-tab" data-demo="demo06" role="tab" aria-selected="false">
+              🛡️ Grasp Safety Gate
+            </button>
+            <button class="arcade-tab" data-demo="demo01" role="tab" aria-selected="false">
+              🪜 Step-by-Step Policy
+            </button>
+            <button class="arcade-tab" data-demo="demo03" role="tab" aria-selected="false">
+              🐢 Policy Alone
+            </button>
+          </div>
+
+          <div class="arcade-video-box">
+            <video
+              id="arcade-video"
+              src="assets/videos/demo09_full_stack_s10001.mp4"
+              poster="assets/images/poster_demo09.png"
+              controls
+              muted
+              playsinline
+            ></video>
+          </div>
+
+          <div class="arcade-meta" id="arcade-meta" aria-live="polite">
+            <!-- Populated by app.js -->
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Visual Proof & Next Step -->
+    <section id="results" class="section">
+      <div class="wrap">
+        <div class="section-head">
+          <div class="section-tag">Key Results</div>
+          <h2>Numbers That Matter</h2>
+          <p>Why pairing a small VLM + verification harness with SmolVLA works.</p>
+        </div>
+
+        <div class="stats-trio">
+          <div class="stat-card mint">
+            <div class="stat-big">8 / 8</div>
+            <div class="stat-label">Approach &amp; Wrist-ID Passes</div>
+            <p class="stat-note">Aligned within 0.0–0.5 cm on unseen seed 10001 using camera vision alone.</p>
+          </div>
+          <div class="stat-card yellow">
+            <div class="stat-big">0</div>
+            <div class="stat-label">Empty Basket Drops</div>
+            <p class="stat-note">Servo grasp checks caught 7 missed picks and retried automatically.</p>
+          </div>
+          <div class="stat-card cobalt">
+            <div class="stat-big">1,744 FPS</div>
+            <div class="stat-label">Automated Demo Synthesis</div>
+            <p class="stat-note">200 clean training runs generated by System 3 in ~17 minutes on GPU.</p>
+          </div>
+        </div>
+
+        <!-- Sim-to-Real Finale + Collapsible Full Abstract -->
+        <div class="next-banner">
+          <div class="next-copy">
+            <h3>Next stop: the real SO-101 arm.</h3>
+            <p>
+              Because Carine uses only RGB cameras and servo load feedback, we
+              expect the full system to transfer straight to physical hardware—with
+              success rising from deployment to deployment.
+            </p>
+          </div>
+          <button class="abstract-toggle" id="abstract-toggle" aria-expanded="false">
+            Read Full Project Summary ↓
+          </button>
+        </div>
+
+        <div class="abstract-drawer" id="abstract-drawer">
+          <p>
+            Robots are moving beyond fixed, repeated work toward general tasks in
+            everyday settings. Vision-language-action models let one robot follow
+            plain instructions across many objects and scenes. Agentic designs
+            wrap these models in a large language model that plans, remembers and
+            recovers from failure. The same large models can also write code,
+            create simulators and teach smaller models.
+          </p>
+          <p>
+            Yet making a robot work reliably on a new task remains slow and
+            tedious. Each task needs hours of data collection, a purpose-built
+            simulation and careful training. We developed a procedure that deploys
+            robots on new tasks reliably: a large AI model builds the simulation,
+            trains the robot and keeps improving it after deployment.
+          </p>
+          <p>
+            The procedure runs as a self-evolving robotic system with three
+            stages. A very large model (System 3) first builds a realistic
+            simulation of the task and trains the robot's action policy (System 1)
+            inside it. Then, at run time, a small vision-language model (VLM,
+            System 2) watches the scene, plans each step and guides the policy's
+            execution. Our harness checks each result and starts recovery when a
+            step fails. Finally, after each deployment, the large model learns
+            from the recorded runs and improves the system's data, models,
+            environment and harness.
+          </p>
+          <p>
+            We implemented the system on a simulated low-cost SO-101 robot arm,
+            with the task of packing a customer's order into a box. The large
+            model built the simulation and generated the demonstration data
+            automatically. On a scene the robot had never seen, the policy got
+            further in the task when the small VLM guided it than when it worked
+            alone. We expect the full system, with its harness, to succeed on the
+            real SO-101 arm, with success rising from deployment to deployment.
+          </p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap">
+      Carine · Self-Evolving Robotic System · SO-101 · MuJoCo · SmolVLA · DeepSeek VLM
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
