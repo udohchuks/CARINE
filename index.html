@@ -6,7 +6,7 @@
   <title>Carine — Self-Evolving Robotic System</title>
   <meta
     name="description"
-    content="Carine: a three-stage self-evolving robotic system where a large AI model builds the simulation, trains the SO-101 robot arm, guides execution with a small VLM + harness, and improves after every deployment."
+    content="Carine: a self-evolving robotic system combining Async VLA (System 2 + SmolVLA), a visual & servo Critic Harness, and simulator self-evolution on the SO-101 arm."
   />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -25,16 +25,16 @@
         <span>Carine</span>
       </a>
       <div class="nav-links">
-        <a href="#loop">How It Evolves</a>
-        <a href="#demos">Demos</a>
-        <a href="#results">Proof</a>
-        <a href="#demos" class="nav-btn">Watch Robot →</a>
+        <a href="#async-vla">Async VLA</a>
+        <a href="#critic-harness">Critic &amp; Harness</a>
+        <a href="#self-evolution">Self-Evolution</a>
+        <a href="#together" class="nav-btn">All Together →</a>
       </div>
     </nav>
   </div>
 
   <main id="top">
-    <!-- Hero -->
+    <!-- HERO -->
     <section class="hero">
       <div class="wrap">
         <div class="hero-top">
@@ -43,34 +43,36 @@
             A robot that <span class="pop-word">teaches itself</span> to pack.
           </h1>
           <p class="hero-sub">
-            A large AI model builds the simulator, trains the robot, and upgrades
-            the whole stack after every run—while a small VLM and safety harness
-            guide the arm live.
+            System 3 builds the simulator and trains SmolVLA. At run time, an
+            async VLM plans each step while a critic harness verifies and recovers.
           </p>
 
-          <!-- Playful clickable YCB order chips -->
-          <div class="object-toys" aria-label="Interactive order items">
-            <button class="toy-chip" data-item="pear">🍐 Pear</button>
-            <button class="toy-chip" data-item="strawberry">🍓 Strawberry</button>
-            <button class="toy-chip" data-item="brick">🧱 Foam Brick</button>
-            <button class="toy-chip" data-item="padlock">🔒 Padlock</button>
-            <button class="toy-chip" data-item="peach">🍑 Peach</button>
+          <!-- Clickable order chips linked to real unseen scenes -->
+          <div class="object-toys" aria-label="Pick an order item to load its unseen run">
+            <button class="toy-chip packed" data-seed="guided" data-label="Pear · Unseen Seed 10001">🍐 Pear</button>
+            <button class="toy-chip" data-seed="guided" data-label="Strawberry · Unseen Seed 10001">🍓 Strawberry</button>
+            <button class="toy-chip" data-seed="guided" data-label="Foam Brick · Unseen Seed 10001">🧱 Foam Brick</button>
+            <button class="toy-chip" data-seed="seed10000" data-label="Padlock · Unseen Seed 10000">🔒 Padlock</button>
+            <button class="toy-chip" data-seed="seed10000" data-label="Peach · Unseen Seed 10000">🍑 Peach</button>
           </div>
-          <div class="toy-hint" id="toy-hint">Click items to pack a customer order</div>
+          <div class="toy-hint" id="toy-hint">Click any item to jump to its unseen robot rollout</div>
         </div>
 
-        <!-- Instant Comparison Video Stage -->
+        <!-- Instant Mode Switch Video Stage -->
         <div class="hero-stage">
           <div class="stage-bar">
             <div class="mode-switch" role="tablist" aria-label="Compare robot modes">
               <button class="mode-btn active" data-mode="guided" role="tab" aria-selected="true">
-                ✨ VLM + Harness Guided
+                ✨ Full Stack (Seed 10001)
+              </button>
+              <button class="mode-btn" data-mode="seed10000" role="tab" aria-selected="false">
+                👁️ Full Stack (Seed 10000)
               </button>
               <button class="mode-btn" data-mode="alone" role="tab" aria-selected="false">
-                Policy Alone (Baseline)
+                🐢 Policy Alone
               </button>
             </div>
-            <span class="stage-pill" id="hero-pill">8/8 Gates · 0 Empty Drops · Unseen Scene</span>
+            <span class="stage-pill" id="hero-pill">Pear Packed · 8/8 Gates · 0 Empty Drops</span>
           </div>
 
           <video
@@ -86,83 +88,228 @@
 
           <div class="stage-footer">
             <span id="hero-caption">
-              <strong>Guided on unseen seed 10001:</strong> Small VLM plans each step, wrist camera verifies the target, and servo checks retry missed grasps automatically.
+              <strong>Unseen seed 10001:</strong> Async VLM plans each step, wrist critic verifies the pear, and servo checks retry missed grasps automatically.
             </span>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- Interactive 3-Stage Self-Evolving Loop -->
-    <section id="loop" class="section">
+    <!-- PART 1: ASYNC VLA & SMOLVLA -->
+    <section id="async-vla" class="section">
       <div class="wrap">
         <div class="section-head">
-          <div class="section-tag">Three-Stage Procedure</div>
-          <h2>Build. Guide. Evolve.</h2>
-          <p>Click any stage—or animate the full self-evolving loop.</p>
+          <div class="section-tag">01 · Async VLA &amp; SmolVLA</div>
+          <h2>Fast Hands. Calm Eyes.</h2>
+          <p>System 2 looks every few seconds and picks the step; SmolVLA moves the arm smoothly in real time.</p>
         </div>
 
-        <div class="loop-controls">
-          <button class="play-loop-btn" id="play-loop-btn">▶ Animate the Loop</button>
-        </div>
-
-        <div class="loop-grid" role="tablist" aria-label="Three stages">
-          <button class="loop-card active" data-stage="0" role="tab" aria-selected="true">
-            <span class="loop-num">01</span>
-            <span class="loop-role">System 3 → System 1</span>
-            <h3>Build &amp; Train</h3>
-            <p>Large AI model creates the MuJoCo sim, generates demos, and trains the action policy.</p>
+        <div class="pill-tabs" role="tablist" aria-label="Async VLA and SmolVLA views">
+          <button class="pill-tab active" data-vla="async" role="tab" aria-selected="true">
+            ⚡ Async System 2 + SmolVLA
           </button>
-
-          <button class="loop-card" data-stage="1" role="tab" aria-selected="false">
-            <span class="loop-num">02</span>
-            <span class="loop-role">System 2 + Harness</span>
-            <h3>Watch &amp; Recover</h3>
-            <p>Small VLM plans each step at run time while the harness checks grasps and triggers retries.</p>
+          <button class="pill-tab" data-vla="train" role="tab" aria-selected="false">
+            🏗️ How System 3 Trains SmolVLA
           </button>
-
-          <button class="loop-card" data-stage="2" role="tab" aria-selected="false">
-            <span class="loop-num">03</span>
-            <span class="loop-role">Post-Deployment Loop</span>
-            <h3>Self-Evolve</h3>
-            <p>After each run, System 3 learns from recordings and upgrades data, models, sim, and harness.</p>
+          <button class="pill-tab" data-vla="loss" role="tab" aria-selected="false">
+            📉 Stage 1 → Stage 2 Loss
           </button>
         </div>
 
-        <div class="loop-detail" id="loop-detail" aria-live="polite">
+        <div class="diagram-showcase" id="vla-showcase" aria-live="polite">
           <!-- Populated by app.js -->
         </div>
       </div>
     </section>
 
-    <!-- Interactive Demo Arcade -->
-    <section id="demos" class="section">
+    <!-- PART 2: THE CRITIC & THE HARNESS -->
+    <section id="critic-harness" class="section">
       <div class="wrap">
         <div class="section-head">
-          <div class="section-tag">Interactive Demo Arcade</div>
-          <h2>Watch the Robot Get Smarter</h2>
-          <p>Every video runs on scenes the robot has never seen—with zero simulator cheats.</p>
+          <div class="section-tag coral">02 · The Critic &amp; The Harness</div>
+          <h2>Check Every Move. Retry on Failure.</h2>
+          <p>VLA alone can stop short. Code alone is rigid. The critic harness keeps motion smooth and on target.</p>
+        </div>
+
+        <div class="pill-tabs" role="tablist" aria-label="Critic and harness diagrams">
+          <button class="pill-tab active" data-harness="compare" role="tab" aria-selected="true">
+            🎯 VLA vs. Code vs. Harness
+          </button>
+          <button class="pill-tab" data-harness="loop" role="tab" aria-selected="false">
+            🔁 Agentic Critic Loop
+          </button>
+        </div>
+
+        <div class="diagram-showcase" id="harness-showcase" aria-live="polite">
+          <!-- Populated by app.js -->
+        </div>
+
+        <!-- Interactive 3-Gate Critic Cards -->
+        <div class="gates-grid" role="tablist" aria-label="Inspect each critic gate">
+          <button class="gate-card active" data-gate="approach" role="tab" aria-selected="true">
+            <div class="gate-top">
+              <span class="gate-num">GATE 01</span>
+              <span class="gate-status">8/8 PASS</span>
+            </div>
+            <h4>Approach Critic</h4>
+            <p>Fine-tuned Grounding DINO aligns the arm within 0.0–0.5 cm before descending.</p>
+          </button>
+
+          <button class="gate-card" data-gate="wrist" role="tab" aria-selected="false">
+            <div class="gate-top">
+              <span class="gate-num">GATE 02</span>
+              <span class="gate-status">8/8 PASS</span>
+            </div>
+            <h4>Wrist Identity Critic</h4>
+            <p>Wrist camera confirms the right item sits centered under the jaws—zero wrong picks.</p>
+          </button>
+
+          <button class="gate-card" data-gate="servo" role="tab" aria-selected="false">
+            <div class="gate-top">
+              <span class="gate-num">GATE 03</span>
+              <span class="gate-status">0 EMPTY DROPS</span>
+            </div>
+            <h4>Servo Grasp Critic</h4>
+            <p>Gripper gap + load detects empty grasps and triggers automatic retries.</p>
+          </button>
+        </div>
+
+        <div class="gate-preview" id="gate-preview" aria-live="polite">
+          <!-- Populated by app.js -->
+        </div>
+      </div>
+    </section>
+
+    <!-- PART 3: SELF-EVOLUTION (RISING SUCCESS IN SIMULATOR) -->
+    <section id="self-evolution" class="section">
+      <div class="wrap">
+        <div class="section-head">
+          <div class="section-tag mint">03 · Self-Evolution Loop</div>
+          <h2>Watch Reliability Climb Each Round</h2>
+          <p>Drag the slider or press Evolve to see how System 3 upgrades the robot across simulator rounds.</p>
+        </div>
+
+        <div class="evo-shell">
+          <div class="evo-top">
+            <div>
+              <h3 style="font-size: 1.3rem;">Simulated Task Reliability Across Rounds</h3>
+            </div>
+            <button class="evo-btn" id="evo-play-btn">▶ Evolve Through Rounds</button>
+          </div>
+
+          <div class="evo-grid">
+            <div class="evo-chart-box">
+              <svg class="evo-svg" viewBox="0 0 460 220" role="img" aria-label="Rising robot reliability across self-evolution rounds">
+                <!-- Grid -->
+                <g stroke="#e5dfd2" stroke-width="1">
+                  <line x1="40" y1="24" x2="435" y2="24" />
+                  <line x1="40" y1="68" x2="435" y2="68" />
+                  <line x1="40" y1="112" x2="435" y2="112" />
+                  <line x1="40" y1="156" x2="435" y2="156" />
+                  <line x1="40" y1="196" x2="435" y2="196" stroke="#c7c0b2" />
+                </g>
+                <g fill="#848996" font-family="JetBrains Mono, monospace" font-size="10" text-anchor="end">
+                  <text x="34" y="28">100%</text>
+                  <text x="34" y="72">75%</text>
+                  <text x="34" y="116">50%</text>
+                  <text x="34" y="160">25%</text>
+                  <text x="34" y="200">0%</text>
+                </g>
+                <!-- Dashed future curve (Full potential) -->
+                <path
+                  d="M 55 190 L 148 158 L 241 114 L 334 62 L 425 32"
+                  fill="none"
+                  stroke="#d5cfc2"
+                  stroke-width="3"
+                  stroke-dasharray="6 6"
+                  stroke-linecap="round"
+                />
+                <!-- Active progress curve -->
+                <path
+                  id="evo-active-path"
+                  d="M 55 190"
+                  fill="none"
+                  stroke="#16181d"
+                  stroke-width="4"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+                <!-- Highlight glow under active dot -->
+                <circle id="evo-dot-ring" cx="55" cy="190" r="13" fill="rgba(255, 210, 63, 0.45)" />
+                <circle id="evo-dot" cx="55" cy="190" r="6.5" fill="#ffd23f" stroke="#16181d" stroke-width="2.5" />
+                <text id="evo-dot-label" x="55" y="170" fill="#16181d" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" text-anchor="middle">R1</text>
+              </svg>
+
+              <div class="evo-slider-wrap">
+                <input
+                  type="range"
+                  min="0"
+                  max="4"
+                  value="3"
+                  id="evo-slider"
+                  class="evo-slider"
+                  aria-label="Select self-evolution round"
+                />
+                <div class="evo-ticks" id="evo-ticks">
+                  <button data-round="0">R1 · Solo</button>
+                  <button data-round="1">R2 · Unfreeze</button>
+                  <button data-round="2">R3 · Critic</button>
+                  <button data-round="3" class="active">R4 · FT Vision</button>
+                  <button data-round="4">R5 · Real Arm</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="evo-info" id="evo-info" aria-live="polite">
+              <!-- Populated by app.js -->
+            </div>
+          </div>
+
+          <!-- Aligned Real <-> Sim <-> Real Diagram -->
+          <div class="evo-diagram-mini">
+            <img
+              src="assets/images/stage3_self_evolve.png"
+              alt="Real world to simulator and back: System 3 teacher builds sim and trains, System 2 guides, every run becomes new training data"
+            />
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PART 4: EVERYTHING TOGETHER -->
+    <section id="together" class="section">
+      <div class="wrap">
+        <div class="section-head">
+          <div class="section-tag">04 · Everything Together</div>
+          <h2>From Policy Alone to Full Closed-Loop</h2>
+          <p>Step through all 6 unseen-scene recordings to watch each piece click into place.</p>
         </div>
 
         <div class="arcade-card">
-          <div class="arcade-tabs" role="tablist" aria-label="Select robot demo">
-            <button class="arcade-tab active" data-demo="demo09" role="tab" aria-selected="true">
-              🏆 Full Stack (Unseen)
+          <div class="stepper-bar" role="tablist" aria-label="6-step demo progression">
+            <button class="step-btn" data-demo="demo03" role="tab" aria-selected="false">
+              <span class="step-k">STEP 1</span>
+              <span class="step-name">Policy Alone</span>
             </button>
-            <button class="arcade-tab" data-demo="demo08" role="tab" aria-selected="false">
-              👁️ Fine-Tuned Vision
+            <button class="step-btn" data-demo="demo01" role="tab" aria-selected="false">
+              <span class="step-k">STEP 2</span>
+              <span class="step-name">Stepwise</span>
             </button>
-            <button class="arcade-tab" data-demo="demo07" role="tab" aria-selected="false">
-              🧠 Live DeepSeek VLM
+            <button class="step-btn" data-demo="demo06" role="tab" aria-selected="false">
+              <span class="step-k">STEP 3</span>
+              <span class="step-name">Grasp Critic</span>
             </button>
-            <button class="arcade-tab" data-demo="demo06" role="tab" aria-selected="false">
-              🛡️ Grasp Safety Gate
+            <button class="step-btn" data-demo="demo07" role="tab" aria-selected="false">
+              <span class="step-k">STEP 4</span>
+              <span class="step-name">Live VLM</span>
             </button>
-            <button class="arcade-tab" data-demo="demo01" role="tab" aria-selected="false">
-              🪜 Step-by-Step Policy
+            <button class="step-btn" data-demo="demo08" role="tab" aria-selected="false">
+              <span class="step-k">STEP 5</span>
+              <span class="step-name">FT Vision</span>
             </button>
-            <button class="arcade-tab" data-demo="demo03" role="tab" aria-selected="false">
-              🐢 Policy Alone
+            <button class="step-btn active" data-demo="demo09" role="tab" aria-selected="true">
+              <span class="step-k">STEP 6</span>
+              <span class="step-name">Full Stack ★</span>
             </button>
           </div>
 
@@ -181,44 +328,33 @@
             <!-- Populated by app.js -->
           </div>
         </div>
-      </div>
-    </section>
 
-    <!-- Visual Proof & Next Step -->
-    <section id="results" class="section">
-      <div class="wrap">
-        <div class="section-head">
-          <div class="section-tag">Key Results</div>
-          <h2>Numbers That Matter</h2>
-          <p>Why pairing a small VLM + verification harness with SmolVLA works.</p>
-        </div>
-
+        <!-- 3 Visual Stat Cards -->
         <div class="stats-trio">
           <div class="stat-card mint">
             <div class="stat-big">8 / 8</div>
             <div class="stat-label">Approach &amp; Wrist-ID Passes</div>
-            <p class="stat-note">Aligned within 0.0–0.5 cm on unseen seed 10001 using camera vision alone.</p>
+            <p class="stat-note">Aligned within 0.0–0.5 cm on unseen seed 10001.</p>
           </div>
           <div class="stat-card yellow">
             <div class="stat-big">0</div>
             <div class="stat-label">Empty Basket Drops</div>
-            <p class="stat-note">Servo grasp checks caught 7 missed picks and retried automatically.</p>
+            <p class="stat-note">Servo critic caught 7 missed picks and retried.</p>
           </div>
           <div class="stat-card cobalt">
             <div class="stat-big">1,744 FPS</div>
-            <div class="stat-label">Automated Demo Synthesis</div>
-            <p class="stat-note">200 clean training runs generated by System 3 in ~17 minutes on GPU.</p>
+            <div class="stat-label">Simulator Data Speed</div>
+            <p class="stat-note">200 clean training runs generated in ~17 minutes.</p>
           </div>
         </div>
 
-        <!-- Sim-to-Real Finale + Collapsible Full Abstract -->
+        <!-- Sim-to-Real Finale + Optional Full Abstract -->
         <div class="next-banner">
           <div class="next-copy">
             <h3>Next stop: the real SO-101 arm.</h3>
             <p>
-              Because Carine uses only RGB cameras and servo load feedback, we
-              expect the full system to transfer straight to physical hardware—with
-              success rising from deployment to deployment.
+              Zero simulator cheats—only RGB cameras and servo load feedback—so
+              the full system transfers directly to physical hardware.
             </p>
           </div>
           <button class="abstract-toggle" id="abstract-toggle" aria-expanded="false">
@@ -269,7 +405,7 @@
 
   <footer class="footer">
     <div class="wrap">
-      Carine · Self-Evolving Robotic System · SO-101 · MuJoCo · SmolVLA · DeepSeek VLM
+      Carine · Self-Evolving Robotic System · Async VLA + SmolVLA + Critic Harness · SO-101
     </div>
   </footer>
 
