@@ -11,15 +11,15 @@
       pill: 'Pear Packed · 8/8 Gates · 0 Empty Drops',
       isBaseline: false,
       caption:
-        '<strong>Unseen seed 10001:</strong> Async VLM plans each step, wrist critic verifies the pear, and servo checks retry missed grasps automatically.'
+        '<strong>Unseen Scene 2:</strong> Async VLM plans each step, wrist critic verifies the pear, and servo checks retry missed grasps automatically.'
     },
-    seed10000: {
+    scene1: {
       src: 'assets/videos/demo08_full_stack_s10000.mp4',
       poster: 'assets/images/poster_demo08.png',
       pill: '7/7 Approach · 7/7 Wrist ID · 4 Retries',
       isBaseline: false,
       caption:
-        '<strong>Unseen seed 10000:</strong> Fine-tuned Grounding DINO + wrist identity critic align smoothly over padlock, clamp, foam brick, and peach.'
+        '<strong>Unseen Scene 1:</strong> Fine-tuned Grounding DINO + wrist identity critic align smoothly over padlock, clamp, foam brick, and peach.'
     },
     alone: {
       src: 'assets/videos/demo03_vla_alone.mp4',
@@ -27,7 +27,7 @@
       pill: '0/4 Packed · No VLM · No Critic',
       isBaseline: true,
       caption:
-        '<strong>Policy alone (seed 10000):</strong> Without async VLM planning or critic checks, the early SmolVLA policy stalls before completing the order.'
+        '<strong>Policy alone (Scene 1):</strong> Without async VLM planning or critic checks, the early SmolVLA policy stalls before completing the order.'
     }
   };
 
@@ -68,7 +68,7 @@
       toyChips.forEach((c) => c.classList.remove('packed'));
       chip.classList.add('packed');
       toyHint.textContent = `Showing: ${chip.dataset.label}`;
-      setHeroMode(chip.dataset.seed, true);
+      setHeroMode(chip.dataset.scene, true);
     });
   });
 
@@ -246,37 +246,37 @@
   const evoRounds = [
     {
       x: 55, y: 190, pct: '0%',
-      badge: 'ROUND 1 · BASELINE (FROZEN VLM)',
+      badge: 'BASELINE · FROZEN VLM',
       title: 'Policy Alone — Smooth Moves, No Grounding',
       desc: 'SmolVLA learns motor primitives (10/10 transfer/release) but freezes language—scoring 0/4 on unseen order packing.',
       upgrades: ['SmolVLA Stage 1', 'Frozen VLM', '0/4 Unseen Order']
     },
     {
       x: 148, y: 158, pct: '25%',
-      badge: 'ROUND 2 · SYSTEM 3 UPGRADE: MODELS & DATA',
+      badge: 'UPGRADE · MODELS & DATA',
       title: 'Unfreezing VLM + Copy C Decomposition',
       desc: 'System 3 mixes A/B/C prompts and unfreezes 306M VLM weights—named-object approach jumps immediately and Copy C packs 1/4.',
       upgrades: ['VLM Unfrozen', '101k Mixed Frames', '1/4 Stepwise Packed']
     },
     {
       x: 241, y: 114, pct: '55%',
-      badge: 'ROUND 3 · SYSTEM 3 UPGRADE: HARNESS CRITIC',
+      badge: 'UPGRADE · HARNESS CRITIC',
       title: 'Adding Live DeepSeek VLM + Servo Grasp Gate',
       desc: 'System 2 plans steps live and ServoGraspChecker blocks empty basket drops—turning missed grasps into automatic retries.',
       upgrades: ['DeepSeek System 2', 'Servo Grasp Critic', '0 Empty Drops']
     },
     {
       x: 334, y: 62, pct: '85%',
-      badge: 'ROUND 4 · SYSTEM 3 UPGRADE: PERCEPTION & WRIST GATE',
+      badge: 'UPGRADE · VISION & WRIST GATE',
       title: 'Fine-Tuned Vision + Wrist Critic (Current Sim Best)',
-      desc: '3-epoch fine-tuned Grounding DINO (65.7%) + wrist ID gate hits 8/8 approach & wrist passes (0.0–0.5 cm) and packs cleanly on unseen seed 10001.',
+      desc: '3-epoch fine-tuned Grounding DINO (65.7%) + wrist ID gate hits 8/8 approach & wrist passes (0.0–0.5 cm) and packs cleanly on unseen Scene 2.',
       upgrades: ['8/8 Approach & Wrist ID', '7 Auto Retries', 'Pear Packed · 0 Wrong']
     },
     {
       x: 425, y: 32, pct: '95%+',
-      badge: 'ROUND 5 · NEXT DEPLOYMENT: REAL SO-101 ARM',
+      badge: 'NEXT · REAL SO-101 ARM',
       title: 'Physical Transfer & Deployment-to-Deployment Rise',
-      desc: 'Every physical run feeds back to System 3 to expand data, refine models, and tighten harness checks—pushing real-world success higher each round.',
+      desc: 'Every physical episode feeds back to System 3 to expand data, refine models, and tighten harness checks—pushing real-world success higher each round.',
       upgrades: ['Real SO-101 Arm', 'Zero Sim Cheats', 'Continuous Loop']
     }
   ];
@@ -361,7 +361,7 @@
       poster: 'assets/images/poster_demo03.png',
       title: 'Step 1 · Policy Alone (Baseline)',
       desc: 'SmolVLA given the full order at once with no VLM guidance or critic harness.',
-      badges: [{ text: '0/4 Packed', cls: '' }, { text: 'Unseen Seed 10000', cls: '' }]
+      badges: [{ text: '0/4 Packed', cls: '' }, { text: 'Unseen Scene 1', cls: '' }]
     },
     demo01: {
       src: 'assets/videos/demo01_copyC_stepwise.mp4',
@@ -394,7 +394,7 @@
     demo09: {
       src: 'assets/videos/demo09_full_stack_s10001.mp4',
       poster: 'assets/images/poster_demo09.png',
-      title: 'Step 6 · Everything Together (Unseen Seed 10001)',
+      title: 'Step 6 · Everything Together (Unseen Scene 2)',
       desc: 'Async DeepSeek VLM + SmolVLA + fine-tuned vision + wrist & servo critics running closed-loop.',
       badges: [
         { text: '8/8 Approach (0.0–0.5 cm)', cls: 'good' },

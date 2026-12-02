@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Carine — Self-Evolving Robotic System</title>
+  <title>RoboAgent — Self-Evolving Robotic System</title>
   <meta
     name="description"
-    content="Carine: a self-evolving robotic system combining Async VLA (System 2 + SmolVLA), a visual & servo Critic Harness, and simulator self-evolution on the SO-101 arm."
+    content="RoboAgent: a self-evolving robotic system combining Async VLA (System 2 + SmolVLA), a visual & servo Critic Harness, and simulator self-evolution on the SO-101 arm."
   />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -22,7 +22,7 @@
     <nav class="nav-pill" aria-label="Primary">
       <a href="#top" class="brand">
         <span class="brand-dot" aria-hidden="true"></span>
-        <span>Carine</span>
+        <span>RoboAgent</span>
       </a>
       <div class="nav-links">
         <a href="#async-vla">Async VLA</a>
@@ -40,7 +40,7 @@
         <div class="hero-top">
           <div class="hero-kicker">🤖 SO-101 Robot Arm · Self-Evolving Physical AI</div>
           <h1>
-            A robot that <span class="pop-word">teaches itself</span> to pack.
+            A robot that <span class="pop-word">teaches itself</span>.
           </h1>
           <p class="hero-sub">
             System 3 builds the simulator and trains SmolVLA. At run time, an
@@ -48,14 +48,14 @@
           </p>
 
           <!-- Clickable order chips linked to real unseen scenes -->
-          <div class="object-toys" aria-label="Pick an order item to load its unseen run">
-            <button class="toy-chip packed" data-seed="guided" data-label="Pear · Unseen Seed 10001">🍐 Pear</button>
-            <button class="toy-chip" data-seed="guided" data-label="Strawberry · Unseen Seed 10001">🍓 Strawberry</button>
-            <button class="toy-chip" data-seed="guided" data-label="Foam Brick · Unseen Seed 10001">🧱 Foam Brick</button>
-            <button class="toy-chip" data-seed="seed10000" data-label="Padlock · Unseen Seed 10000">🔒 Padlock</button>
-            <button class="toy-chip" data-seed="seed10000" data-label="Peach · Unseen Seed 10000">🍑 Peach</button>
+          <div class="object-toys" aria-label="Pick an order item to load its unseen scene">
+            <button class="toy-chip packed" data-scene="guided" data-label="Pear · Unseen Scene 2">🍐 Pear</button>
+            <button class="toy-chip" data-scene="guided" data-label="Strawberry · Unseen Scene 2">🍓 Strawberry</button>
+            <button class="toy-chip" data-scene="guided" data-label="Foam Brick · Unseen Scene 2">🧱 Foam Brick</button>
+            <button class="toy-chip" data-scene="scene1" data-label="Padlock · Unseen Scene 1">🔒 Padlock</button>
+            <button class="toy-chip" data-scene="scene1" data-label="Peach · Unseen Scene 1">🍑 Peach</button>
           </div>
-          <div class="toy-hint" id="toy-hint">Click any item to jump to its unseen robot rollout</div>
+          <div class="toy-hint" id="toy-hint">Click any item to jump to its unseen episode</div>
         </div>
 
         <!-- Instant Mode Switch Video Stage -->
@@ -63,10 +63,10 @@
           <div class="stage-bar">
             <div class="mode-switch" role="tablist" aria-label="Compare robot modes">
               <button class="mode-btn active" data-mode="guided" role="tab" aria-selected="true">
-                ✨ Full Stack (Seed 10001)
+                ✨ Full Stack (Scene 2)
               </button>
-              <button class="mode-btn" data-mode="seed10000" role="tab" aria-selected="false">
-                👁️ Full Stack (Seed 10000)
+              <button class="mode-btn" data-mode="scene1" role="tab" aria-selected="false">
+                👁️ Full Stack (Scene 1)
               </button>
               <button class="mode-btn" data-mode="alone" role="tab" aria-selected="false">
                 🐢 Policy Alone
@@ -88,7 +88,7 @@
 
           <div class="stage-footer">
             <span id="hero-caption">
-              <strong>Unseen seed 10001:</strong> Async VLM plans each step, wrist critic verifies the pear, and servo checks retry missed grasps automatically.
+              <strong>Unseen Scene 2:</strong> Async VLM plans each step, wrist critic verifies the pear, and servo checks retry missed grasps automatically.
             </span>
           </div>
         </div>
@@ -99,7 +99,6 @@
     <section id="async-vla" class="section">
       <div class="wrap">
         <div class="section-head">
-          <div class="section-tag">01 · Async VLA &amp; SmolVLA</div>
           <h2>Fast Hands. Calm Eyes.</h2>
           <p>System 2 looks every few seconds and picks the step; SmolVLA moves the arm smoothly in real time.</p>
         </div>
@@ -126,7 +125,6 @@
     <section id="critic-harness" class="section">
       <div class="wrap">
         <div class="section-head">
-          <div class="section-tag coral">02 · The Critic &amp; The Harness</div>
           <h2>Check Every Move. Retry on Failure.</h2>
           <p>VLA alone can stop short. Code alone is rigid. The critic harness keeps motion smooth and on target.</p>
         </div>
@@ -184,7 +182,6 @@
     <section id="self-evolution" class="section">
       <div class="wrap">
         <div class="section-head">
-          <div class="section-tag mint">03 · Self-Evolution Loop</div>
           <h2>Watch Reliability Climb Each Round</h2>
           <p>Drag the slider or press Evolve to see how System 3 upgrades the robot across simulator rounds.</p>
         </div>
@@ -237,7 +234,7 @@
                 <!-- Highlight glow under active dot -->
                 <circle id="evo-dot-ring" cx="55" cy="190" r="13" fill="rgba(255, 210, 63, 0.45)" />
                 <circle id="evo-dot" cx="55" cy="190" r="6.5" fill="#ffd23f" stroke="#16181d" stroke-width="2.5" />
-                <text id="evo-dot-label" x="55" y="170" fill="#16181d" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" text-anchor="middle">R1</text>
+                <text id="evo-dot-label" x="55" y="170" fill="#16181d" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" text-anchor="middle">0%</text>
               </svg>
 
               <div class="evo-slider-wrap">
@@ -248,14 +245,14 @@
                   value="3"
                   id="evo-slider"
                   class="evo-slider"
-                  aria-label="Select self-evolution round"
+                  aria-label="Select self-evolution stage"
                 />
                 <div class="evo-ticks" id="evo-ticks">
-                  <button data-round="0">R1 · Solo</button>
-                  <button data-round="1">R2 · Unfreeze</button>
-                  <button data-round="2">R3 · Critic</button>
-                  <button data-round="3" class="active">R4 · FT Vision</button>
-                  <button data-round="4">R5 · Real Arm</button>
+                  <button data-round="0">Solo</button>
+                  <button data-round="1">Unfreeze</button>
+                  <button data-round="2">Critic</button>
+                  <button data-round="3" class="active">FT Vision</button>
+                  <button data-round="4">Real Arm</button>
                 </div>
               </div>
             </div>
@@ -280,9 +277,8 @@
     <section id="together" class="section">
       <div class="wrap">
         <div class="section-head">
-          <div class="section-tag">04 · Everything Together</div>
           <h2>From Policy Alone to Full Closed-Loop</h2>
-          <p>Step through all 6 unseen-scene recordings to watch each piece click into place.</p>
+          <p>Step through all 6 unseen episodes to watch each piece click into place.</p>
         </div>
 
         <div class="arcade-card">
@@ -334,17 +330,17 @@
           <div class="stat-card mint">
             <div class="stat-big">8 / 8</div>
             <div class="stat-label">Approach &amp; Wrist-ID Passes</div>
-            <p class="stat-note">Aligned within 0.0–0.5 cm on unseen seed 10001.</p>
+            <p class="stat-note">Aligned within 0.0–0.5 cm on unseen Scene 2.</p>
           </div>
           <div class="stat-card yellow">
             <div class="stat-big">0</div>
             <div class="stat-label">Empty Basket Drops</div>
             <p class="stat-note">Servo critic caught 7 missed picks and retried.</p>
           </div>
-          <div class="stat-card cobalt">
+          <div class="stat-card">
             <div class="stat-big">1,744 FPS</div>
             <div class="stat-label">Simulator Data Speed</div>
-            <p class="stat-note">200 clean training runs generated in ~17 minutes.</p>
+            <p class="stat-note">200 clean training episodes generated in ~17 minutes.</p>
           </div>
         </div>
 
@@ -405,7 +401,7 @@
 
   <footer class="footer">
     <div class="wrap">
-      Carine · Self-Evolving Robotic System · Async VLA + SmolVLA + Critic Harness · SO-101
+      RoboAgent · Self-Evolving Robotic System · Async VLA + SmolVLA + Critic Harness · SO-101
     </div>
   </footer>
 
